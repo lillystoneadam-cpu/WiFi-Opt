@@ -81,7 +81,7 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
         val result = data
         if (result != null && page != null && (!isEmpty(result) || saved == null || isEmpty(saved.data))) {
             withContext(Dispatchers.IO) { file.writeText(page) }
-            return Loaded(result, System.currentTimeMillis(), false).also { memory[url] = it }
+            return Loaded<T>(result, System.currentTimeMillis(), false).also { memory[url] = it }
         }
         if (data != null) problem = problem ?: "The page loaded but had no data. Showing the saved copy."
         if (saved != null) return saved.copy(error = problem).also { memory[url] = it }
