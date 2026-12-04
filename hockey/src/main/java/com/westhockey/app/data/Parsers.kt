@@ -112,8 +112,18 @@ object Parsers {
 
     private enum class Col { POS, TEAM, P, W, D, L, GF, GA, GD, PTS }
 
+    /**
+     * Column for a header cell. Responsive pages put the short and long label in one cell
+     * ("P Played", "F For", "GD GD"), so the last word is tried first, then the whole text.
+     */
     private fun headerCol(h: String): Col? {
         val t = h.lowercase(Locale.UK).replace(".", "").trim()
+        val words = t.split(Regex("\\s+"))
+        if (words.size == 2) headerColOne(words[1])?.let { return it }
+        return headerColOne(t)
+    }
+
+    private fun headerColOne(t: String): Col? {
         return when (t) {
             "pos", "position", "#", "rank", "no" -> Col.POS
             "team", "club", "name", "teams" -> Col.TEAM

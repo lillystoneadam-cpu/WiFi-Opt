@@ -246,6 +246,7 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
         val html = rawPage(pageUrl, force)
         val doc = Parsers.parse(html, pageUrl)
         noteAppScript(doc)
+        JsonData.sources(doc).firstNotNullOfOrNull { it.key }?.let { rememberKey(it) }
         val divisions = JsonData.sources(doc).flatMap { src ->
             val json = serviceJson(src.url, src.key, force) ?: return@flatMap emptyList<Division>()
             JsonData.divisions(JsonData.parse(json), src.heading, SITE)
@@ -291,11 +292,49 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
         }.getOrElse { listOf("could not read app.js: ${it.message}") }
     }
 
-    suspend fun table(div: Division, force: Boolean = false) =
-        load(div.tableUrl, force, HOUR, parse = { Parsers.parseTable(it) }, isEmpty = { it.isEmpty() })
+    suspend fun table(div: Division, force: Boolean = false): Loaded<List<Standing>> =
+        fromService(div, "table", force) { JsonData.table(it) }
+            ?: load(div.tableUrl, force, HOUR, parse = { Parsers.parseTable(it) }, isEmpty = { it.isEmpty() })
 
-    suspend fun fixtures(div: Division, force: Boolean = false, allowRender: Boolean = true) =
-        load(div.fixturesUrl, force, HOUR, allowRender, parse = { Parsers.parseFixtures(it) }, isEmpty = { it.isEmpty() })
+    suspend fun fixtures(div: Division, force: Boolean = false, allowRender: Boolean = true): Loaded<List<Match>> =
+        fromService(div, "fixtures", force) { JsonData.fixtures(it) }
+            ?: load(div.fixturesUrl, force, HOUR, allowRender, parse = { Parsers.parseFixtures(it) }, isEmpty = { it.isEmpty() })
+
+    /** A division's table or fixtures straight from the data service; null to fall back to the page. */
+    private suspend fun <R> fromService(div: Division, path: String, force: Boolean, parse: (Any?) -> List<R>): Loaded<List<R>>? {
+        val id = JsonData.competitionId(div.url) ?: return null
+        val key = apiKey() ?: return null
+        val json = try {
+            serviceJson("$API/competitions/$id/$path", key, force)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        } ?: return null
+        val data = runCatching { parse(JsonData.parse(json)) }.getOrDefault(emptyList())
+        if (data.isEmpty()) return null
+        return Loaded(data, cacheFile("json:$API/competitions/$id/$path").lastModified().takeIf { it > 0 } ?: System.currentTimeMillis(), false)
+    }
+
+    @Volatile private var key: String? = null
+
+    /** The data-service key the West pages carry (data-url-key), remembered between runs. */
+    private suspend fun apiKey(): String? {
+        key?.let { return it }
+        val file = File(dir, "service-key")
+        if (file.exists()) return file.readText().trim().ifEmpty { null }?.also { key = it }
+        val found = runCatching {
+            JsonData.sources(Parsers.parse(rawPage(WEST_LEAGUE_PAGE, false), WEST_LEAGUE_PAGE)).firstNotNullOfOrNull { it.key }
+        }.getOrNull()
+        found?.let { rememberKey(it) }
+        return found
+    }
+
+    private fun rememberKey(k: String) {
+        if (k == key) return
+        key = k
+        runCatching { File(dir, "service-key").writeText(k) }
+    }
 
     suspend fun stats(div: Division, force: Boolean = false) =
         load(div.statsUrl, force, 3 * HOUR, parse = { Parsers.parseStats(it) }, isEmpty = { it.tables.isEmpty() })
@@ -324,6 +363,7 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
 
     fun clearCache() {
         memory.clear()
+        key = null
         dir.listFiles()?.forEach { it.delete() }
     }
 
@@ -333,6 +373,7 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
 
         /** The West site's list of every division (filled in by JavaScript after loading). */
         const val SITE = "https://west.englandhockey.co.uk"
+        const val API = "https://ehdwapi.englandhockey.co.uk/api"
         const val WEST_LEAGUE_PAGE = "https://west.englandhockey.co.uk/competitions"
         val LEAGUE_PAGES = listOf(
             WEST_LEAGUE_PAGE,

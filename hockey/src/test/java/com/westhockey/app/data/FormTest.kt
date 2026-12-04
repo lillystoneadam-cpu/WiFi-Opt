@@ -117,3 +117,66 @@ class JsonDataTest {
         assertEquals(Gender.MEN, byId.single().gender)
     }
 }
+
+class WestTableTest {
+    @Test
+    fun responsiveHeaders() {
+        val doc = Parsers.parse(
+            """<table><thead><tr><th></th><th>Team</th><th><span>P</span> <span>Played</span></th><th>W Won</th><th>D Drawn</th><th>L Lost</th>
+            <th>F For</th><th>A Against</th><th>GD GD</th><th>P Points</th></tr></thead><tbody>
+            <tr><td>1</td><td><a href="/teams/bourton---sherborne-w1-womens">Bourton &amp; Sherborne W1</a></td><td>9</td><td>8</td><td>0</td><td>1</td><td>35</td><td>6</td><td>29</td><td>24</td></tr>
+            <tr><td>2</td><td><a href="/teams/gloucester-city-w4-womens">Gloucester City W4</a></td><td>8</td><td>7</td><td>1</td><td>0</td><td>40</td><td>6</td><td>34</td><td>22</td></tr>
+            </tbody></table>""",
+            "https://west.englandhockey.co.uk/competitions/0d6d19b5-5e4b-4322-824e-48b27d6910bd/table",
+        )
+        val t = Parsers.parseTable(doc)
+        assertEquals(2, t.size)
+        assertEquals("Bourton & Sherborne W1", t[0].team)
+        assertEquals(9, t[0].played)
+        assertEquals(35, t[0].goalsFor)
+        assertEquals(24, t[0].points)
+        assertEquals(2, t[1].position)
+    }
+}
+
+class JsonTableFixturesTest {
+    @Test
+    fun tableFromService() {
+        val json = JsonData.parse(
+            """{"data":[{"standings":[
+              {"position":2,"team":{"name":"Gloucester City W4","entityUrlSlug":"gloucester-city-w4-womens"},"played":8,"won":7,"drawn":1,"lost":0,"goalsFor":40,"goalsAgainst":6,"goalDifference":34,"points":22,"form":"WWWDW"},
+              {"position":1,"team":{"name":"Bourton & Sherborne W1","entityUrlSlug":"bourton---sherborne-w1-womens"},"played":9,"won":8,"drawn":0,"lost":1,"goalsFor":35,"goalsAgainst":6,"goalDifference":29,"points":24}
+            ]}]}""",
+        )
+        val t = JsonData.table(json)
+        assertEquals(2, t.size)
+        assertEquals("Bourton & Sherborne W1", t[0].team)
+        assertEquals(24, t[0].points)
+        assertEquals(40, t[1].goalsFor)
+        assertEquals("https://west.englandhockey.co.uk/teams/bourton---sherborne-w1-womens", t[0].teamUrl)
+    }
+
+    @Test
+    fun fixturesFromService() {
+        val json = JsonData.parse(
+            """{"pageNo":1,"data":[
+              {"id":"m1","startDateTime":"2026-11-29T12:00:00Z","homeTeam":{"name":"Bath W1","entityUrlSlug":"bath-w1-womens"},"awayTeam":{"name":"Bristol W2"},
+               "homeScore":3,"awayScore":1,"venue":{"name":"Bath Uni STV","postcode":"BA2 7AY"},"status":"Result"},
+              {"id":"m2","startDateTime":"2026-12-06T14:30:00Z","homeTeamName":"Bristol W2","awayTeamName":"Bath W1","homeScore":null,"awayScore":null,"status":"Fixture"},
+              {"id":"m3","startDateTime":"2026-12-06T14:30:00Z","homeTeamName":"Exeter W1","awayTeamName":"Truro W1","homeScore":0,"awayScore":0,"status":"Postponed"}
+            ]}""",
+        )
+        val ms = JsonData.fixtures(json)
+        assertEquals(3, ms.size)
+        assertEquals("Bath W1", ms[0].home); assertEquals("Bristol W2", ms[0].away)
+        assertEquals(3, ms[0].homeScore); assertEquals(1, ms[0].awayScore)
+        assertEquals(java.time.LocalDate.of(2026, 11, 29).toEpochDay(), ms[0].epochDay)
+        assertEquals("12:00", ms[0].time)
+        assertEquals("Bath Uni STV", ms[0].venue)
+        assertEquals(null, ms[1].homeScore)
+        assertEquals("14:30", ms[1].time)
+        assertEquals(null, ms[2].homeScore)
+        assertEquals("Postponed", ms[2].status)
+        assertEquals("c4edc6fa-4f61-4a35-875c-f874c553d230", JsonData.competitionId("https://west.englandhockey.co.uk/competitions/c4edc6fa-4f61-4a35-875c-f874c553d230"))
+    }
+}

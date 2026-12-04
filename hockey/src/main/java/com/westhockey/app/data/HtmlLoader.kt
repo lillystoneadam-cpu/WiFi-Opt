@@ -50,7 +50,7 @@ class HtmlLoader(private val context: Context) {
      */
     suspend fun fetchApi(url: String, key: String?): ApiResult = withContext(Dispatchers.IO) {
         val styles = listOfNotNull(keyStyle) + listOf(
-            "none", "header:x-api-key", "header:Ocp-Apim-Subscription-Key", "header:x-functions-key",
+            "header:x-api-key", "none", "header:Ocp-Apim-Subscription-Key", "header:x-functions-key",
             "header:ApiKey", "header:Authorization", "query:key", "query:apiKey", "query:code", "query:api_key",
         )
         val attempts = mutableListOf<String>()
