@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Tab
@@ -47,6 +48,7 @@ import com.wifiopt.app.ui.MapScreen
 import com.wifiopt.app.ui.OptimiseScreen
 import com.wifiopt.app.ui.SecurityScreen
 import com.wifiopt.app.ui.SignalsScreen
+import com.wifiopt.app.ui.MetalScreen
 import com.wifiopt.app.ui.MyWifiScreen
 import com.wifiopt.app.ui.PermissionScreen
 import com.wifiopt.app.ui.ScanScreen
@@ -79,7 +81,7 @@ private val CORE_PERMISSIONS = buildList {
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
 }
 
-private enum class AppTab(val label: String) { WIFI("WiFi"), SIGNALS("Signals"), MAP("Map"), SECURITY("Security"), OPTIMISE("Optimise") }
+private enum class AppTab(val label: String) { WIFI("WiFi"), SIGNALS("Signals"), MAP("Map"), SECURITY("Security"), OPTIMISE("Optimise"), METAL("Metal") }
 private val WIFI_PAGES = listOf("Networks", "Channels", "Speed", "My WiFi")
 
 @Composable
@@ -114,6 +116,7 @@ private fun App(vm: WifiViewModel = viewModel(), signals: SignalsViewModel = vie
                                     AppTab.MAP -> Icons.Filled.LocationOn
                                     AppTab.SECURITY -> Icons.Filled.Lock
                                     AppTab.OPTIMISE -> Icons.Filled.Star
+                                    AppTab.METAL -> Icons.Filled.Settings
                                 },
                                 contentDescription = null,
                             )
@@ -126,7 +129,8 @@ private fun App(vm: WifiViewModel = viewModel(), signals: SignalsViewModel = vie
     ) { padding ->
         Box(Modifier.padding(padding)) {
             val current = AppTab.entries[tab]
-            val needsPerms = current != AppTab.OPTIMISE && !(current == AppTab.WIFI && wifiPage >= 2)
+            val needsPerms = current != AppTab.OPTIMISE && current != AppTab.METAL &&
+                !(current == AppTab.WIFI && wifiPage >= 2)
             if (!granted && needsPerms) {
                 PermissionScreen { launcher.launch(REQUIRED_PERMISSIONS) }
             } else when (current) {
@@ -158,6 +162,7 @@ private fun App(vm: WifiViewModel = viewModel(), signals: SignalsViewModel = vie
                         }
                     },
                 )
+                AppTab.METAL -> MetalScreen()
             }
         }
     }
