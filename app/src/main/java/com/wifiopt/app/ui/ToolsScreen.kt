@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun ToolsScreen() {
     var sel by rememberSaveable { mutableIntStateOf(0) }
-    val tabs = listOf("Detector", "Recorder")
+    val tabs = listOf("Detector", "Recorder", "TV")
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -32,7 +32,8 @@ fun ToolsScreen() {
         }
         when (sel) {
             0 -> MetalScreen()
-            else -> FieldRecorderScreen()
+            1 -> FieldRecorderScreen()
+            else -> TvRemoteScreen()
         }
     }
 }
