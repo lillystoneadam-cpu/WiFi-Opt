@@ -71,7 +71,7 @@ import java.util.Date
 // ---------- shared bits ----------
 
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
+internal fun SectionCard(title: String, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -82,7 +82,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Notice(text: String) {
+internal fun Notice(text: String) {
     Card(
         Modifier.fillMaxWidth().padding(vertical = 6.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
@@ -90,14 +90,14 @@ private fun Notice(text: String) {
 }
 
 @Composable
-private fun KeyValue(key: String, value: String?) {
+internal fun KeyValue(key: String, value: String?) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(key, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value ?: "—", fontWeight = FontWeight.Medium)
     }
 }
 
-private fun signalColor(rssi: Int): Color = when {
+internal fun signalColor(rssi: Int): Color = when {
     rssi >= -60 -> Color(0xFF2E7D32)
     rssi >= -70 -> Color(0xFF9E9D24)
     rssi >= -80 -> Color(0xFFEF6C00)
@@ -106,7 +106,7 @@ private fun signalColor(rssi: Int): Color = when {
 
 /** Four little bars, like the status-bar icon. */
 @Composable
-private fun SignalBars(rssi: Int) {
+internal fun SignalBars(rssi: Int) {
     val level = when { rssi >= -55 -> 4; rssi >= -67 -> 3; rssi >= -78 -> 2; rssi >= -88 -> 1; else -> 0 }
     val color = signalColor(rssi)
     val off = MaterialTheme.colorScheme.outlineVariant
@@ -123,13 +123,13 @@ private fun SignalBars(rssi: Int) {
     }
 }
 
-private fun openUrl(context: android.content.Context, url: String) {
+internal fun openUrl(context: android.content.Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     } catch (e: ActivityNotFoundException) { /* no browser */ }
 }
 
-private fun openWifiSettings(context: android.content.Context) {
+internal fun openWifiSettings(context: android.content.Context) {
     val intent = if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI)
     else Intent(Settings.ACTION_WIFI_SETTINGS)
     try { context.startActivity(intent) } catch (e: ActivityNotFoundException) {

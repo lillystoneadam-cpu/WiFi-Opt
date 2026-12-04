@@ -220,6 +220,7 @@ private fun ScanResult.toAccessPoint(): AccessPoint {
         widthMhz = width,
         centerFreqMhz = if (width > 20) centerFreq0 else 0,
         security = securityLabel(capabilities ?: ""),
+        capabilities = capabilities ?: "",
         standard = if (Build.VERSION.SDK_INT >= 30) standardName(wifiStandard) else "",
     )
 }

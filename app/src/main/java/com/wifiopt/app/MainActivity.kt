@@ -11,10 +11,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -39,6 +43,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.wifiopt.app.ui.ChannelsScreen
+import com.wifiopt.app.ui.MapScreen
+import com.wifiopt.app.ui.OptimiseScreen
+import com.wifiopt.app.ui.SecurityScreen
+import com.wifiopt.app.ui.SignalsScreen
 import com.wifiopt.app.ui.MyWifiScreen
 import com.wifiopt.app.ui.PermissionScreen
 import com.wifiopt.app.ui.ScanScreen
@@ -60,16 +68,24 @@ class MainActivity : ComponentActivity() {
 val REQUIRED_PERMISSIONS: Array<String> = buildList {
     add(Manifest.permission.ACCESS_FINE_LOCATION)
     add(Manifest.permission.ACCESS_COARSE_LOCATION)
+    add(Manifest.permission.READ_PHONE_STATE)
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
+    if (Build.VERSION.SDK_INT >= 31) add(Manifest.permission.BLUETOOTH_SCAN)
 }.toTypedArray()
 
-private enum class Tab(val label: String) { SCAN("Scan"), CHANNELS("Channels"), SPEED("Speed"), MY_WIFI("My WiFi") }
+/** Permissions without which the core features can't work at all. */
+private val CORE_PERMISSIONS = buildList {
+    add(Manifest.permission.ACCESS_FINE_LOCATION)
+    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
+}
+
+private enum class AppTab(val label: String) { WIFI("WiFi"), SIGNALS("Signals"), MAP("Map"), SECURITY("Security"), OPTIMISE("Optimise") }
+private val WIFI_PAGES = listOf("Networks", "Channels", "Speed", "My WiFi")
 
 @Composable
-private fun App(vm: WifiViewModel = viewModel()) {
+private fun App(vm: WifiViewModel = viewModel(), signals: SignalsViewModel = viewModel()) {
     val context = LocalContext.current
-    fun hasPermissions() = REQUIRED_PERMISSIONS
-        .filter { it != Manifest.permission.ACCESS_COARSE_LOCATION }
+    fun hasPermissions() = CORE_PERMISSIONS
         .all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
     var granted by remember { mutableStateOf(hasPermissions()) }
@@ -78,6 +94,7 @@ private fun App(vm: WifiViewModel = viewModel()) {
         if (granted) vm.scan()
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var wifiPage by rememberSaveable { mutableIntStateOf(0) }
     val state by vm.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(granted) { if (granted) vm.scan() else vm.refreshConnection() }
@@ -85,17 +102,18 @@ private fun App(vm: WifiViewModel = viewModel()) {
     Scaffold(
         bottomBar = {
             NavigationBar {
-                Tab.entries.forEachIndexed { i, t ->
+                AppTab.entries.forEachIndexed { i, t ->
                     NavigationBarItem(
                         selected = tab == i,
                         onClick = { tab = i },
                         icon = {
                             Icon(
                                 when (t) {
-                                    Tab.SCAN -> Icons.Filled.Search
-                                    Tab.CHANNELS -> Icons.Filled.Build
-                                    Tab.SPEED -> Icons.Filled.PlayArrow
-                                    Tab.MY_WIFI -> Icons.Filled.Home
+                                    AppTab.WIFI -> Icons.Filled.Search
+                                    AppTab.SIGNALS -> Icons.Filled.Info
+                                    AppTab.MAP -> Icons.Filled.LocationOn
+                                    AppTab.SECURITY -> Icons.Filled.Lock
+                                    AppTab.OPTIMISE -> Icons.Filled.Star
                                 },
                                 contentDescription = null,
                             )
@@ -107,14 +125,39 @@ private fun App(vm: WifiViewModel = viewModel()) {
         }
     ) { padding ->
         Box(Modifier.padding(padding)) {
-            val needsPerms = Tab.entries[tab] in setOf(Tab.SCAN, Tab.CHANNELS)
+            val current = AppTab.entries[tab]
+            val needsPerms = current != AppTab.OPTIMISE && !(current == AppTab.WIFI && wifiPage >= 2)
             if (!granted && needsPerms) {
                 PermissionScreen { launcher.launch(REQUIRED_PERMISSIONS) }
-            } else when (Tab.entries[tab]) {
-                Tab.SCAN -> ScanScreen(state, onScan = vm::scan)
-                Tab.CHANNELS -> ChannelsScreen(state, vm.connectedAp(state), onScan = vm::scan)
-                Tab.SPEED -> SpeedScreen(state, onRefresh = vm::refreshConnection)
-                Tab.MY_WIFI -> MyWifiScreen(state, vm, granted, onRequestPermissions = { launcher.launch(REQUIRED_PERMISSIONS) })
+            } else when (current) {
+                AppTab.WIFI -> Column {
+                    TabRow(selectedTabIndex = wifiPage) {
+                        WIFI_PAGES.forEachIndexed { i, label ->
+                            Tab(selected = wifiPage == i, onClick = { wifiPage = i }, text = { Text(label) })
+                        }
+                    }
+                    when (wifiPage) {
+                        0 -> ScanScreen(state, onScan = vm::scan)
+                        1 -> ChannelsScreen(state, vm.connectedAp(state), onScan = vm::scan)
+                        2 -> SpeedScreen(state, onRefresh = vm::refreshConnection)
+                        else -> MyWifiScreen(state, vm, granted, onRequestPermissions = { launcher.launch(REQUIRED_PERMISSIONS) })
+                    }
+                }
+                AppTab.SIGNALS -> SignalsScreen(state, signals, onScanWifi = vm::scan)
+                AppTab.MAP -> MapScreen(signals)
+                AppTab.SECURITY -> SecurityScreen(state, onScan = vm::scan)
+                AppTab.OPTIMISE -> OptimiseScreen(
+                    state, signals, vm.connectedAp(state),
+                    onScan = { vm.scan() },
+                    onGoTo = { a ->
+                        when (a) {
+                            SettingsAction.CHANNELS_TAB -> { tab = AppTab.WIFI.ordinal; wifiPage = 1 }
+                            SettingsAction.MAP_TAB -> tab = AppTab.MAP.ordinal
+                            SettingsAction.ROUTER -> { tab = AppTab.WIFI.ordinal; wifiPage = 3 }
+                            else -> {}
+                        }
+                    },
+                )
             }
         }
     }

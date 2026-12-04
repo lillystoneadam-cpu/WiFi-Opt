@@ -4,10 +4,14 @@ An Android app for getting the best out of **your own** WiFi.
 
 | Tab | What it does |
 | --- | --- |
-| **Scan** | Lists nearby networks with signal (dBm), band (2.4 / 5 / 6 GHz), channel, channel width, WiFi standard and security. |
-| **Channels** | Scores how crowded each channel is (weighted by signal strength, ignoring your own network) and recommends the best 2.4 GHz (1/6/11) and 5 GHz channel, plus tips. |
-| **Speed** | Measures latency to your router (WiFi only), internet latency, jitter, download and upload (Cloudflare's public speed-test endpoints) and explains whether WiFi or your provider is the bottleneck. |
-| **My WiFi** | Shows your connection details, opens your router's admin page (you sign in with your own password) with a checklist of recommended changes, and lets you suggest preferred networks to Android. |
+| **Signals** | Live meter (WiFi, 4G, 5G over the last 2 minutes), every mobile cell the phone hears (RSRP/RSRQ/SINR, band, channel), Bluetooth LE devices and GPS satellites. |
+| **Map** | Walk-around heatmap: tap where you stand on a floor-plan grid; each tap records WiFi, 4G and 5G. Switch layers to see strong/weak areas. Stored only on the phone. |
+| **Security** | Nearby networks ranked from least to most secure (Open, WEP, WPA/TKIP, WPS, WPA2, WPA3), with what it means and how to fix your own. |
+| **Optimise** | Health score and a prioritised list of fixes for your WiFi, mobile signal and phone settings, with buttons that open the right settings screen. |
+| **WiFi > Networks** | Lists nearby networks with signal (dBm), band (2.4 / 5 / 6 GHz), channel, channel width, WiFi standard and security. |
+| **WiFi > Channels** | Scores how crowded each channel is (weighted by signal strength, ignoring your own network) and recommends the best 2.4 GHz (1/6/11) and 5 GHz channel, plus tips. |
+| **WiFi > Speed** | Measures latency to your router (WiFi only), internet latency, jitter, download and upload (Cloudflare's public speed-test endpoints) and explains whether WiFi or your provider is the bottleneck. |
+| **WiFi > My WiFi** | Shows your connection details, opens your router's admin page (you sign in with your own password) with a checklist of recommended changes, and lets you suggest preferred networks to Android. |
 
 ### What it can't do
 Android apps cannot change settings on a router. Router changes (channel, width, security) are made on the router's admin page, by its owner. The app only tells you what to change and opens that page.

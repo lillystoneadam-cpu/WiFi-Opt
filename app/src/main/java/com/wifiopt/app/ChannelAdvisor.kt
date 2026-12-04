@@ -19,6 +19,8 @@ data class AccessPoint(
     val centerFreqMhz: Int = 0,
     val security: String = "",
     val standard: String = "",
+    /** Raw capability string from Android, e.g. "[WPA2-PSK-CCMP][RSN-PSK-CCMP][ESS][WPS]". */
+    val capabilities: String = "",
 ) {
     val band: Band get() = bandOf(frequencyMhz)
     val channel: Int get() = channelOf(frequencyMhz)
