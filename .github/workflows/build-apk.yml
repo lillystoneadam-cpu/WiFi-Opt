@@ -16,6 +16,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
       # GitHub's Ubuntu runners already include the Android SDK (ANDROID_HOME).
       - name: Unit tests and debug APK
         run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
