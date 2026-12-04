@@ -23,6 +23,10 @@ jobs:
         with:
           name: WifiOpt-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WestHockey-debug-apk
+          path: hockey/build/outputs/apk/debug/hockey-debug.apk
       - name: Publish APK as the "latest" release (easy download on a phone)
         if: github.ref == 'refs/heads/main'
         env:
@@ -34,3 +38,14 @@ jobs:
             --title "WiFi Opt (latest build)" \
             --notes "Debug build from commit ${GITHUB_SHA::7}. Download WifiOpt.apk on your phone and open it to install." \
             --target "$GITHUB_SHA"
+      - name: Publish West Hockey APK as the "west-hockey-latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp hockey/build/outputs/apk/debug/hockey-debug.apk WestHockey.apk
+          gh release delete west-hockey-latest --yes --cleanup-tag || true
+          gh release create west-hockey-latest WestHockey.apk \
+            --title "West Hockey (latest build)" \
+            --notes "Debug build from commit ${GITHUB_SHA::7}. Download WestHockey.apk on your phone and open it to install." \
+            --target "$GITHUB_SHA" --latest=false

@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "WifiOpt"
 include(":app")
+include(":hockey")
