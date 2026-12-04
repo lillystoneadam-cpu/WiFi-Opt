@@ -24,6 +24,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -89,9 +90,14 @@ fun <T> LoadBox(
     webUrl: String? = null,
     emptyText: String = "Nothing here yet.",
     isEmpty: (T) -> Boolean = { false },
+    reportUrls: List<String> = listOfNotNull(webUrl),
     content: @Composable (T) -> Unit,
 ) {
     val ctx = LocalContext.current
+    val repo = LocalRepo.current
+    val report: (() -> Unit)? = if (reportUrls.isEmpty()) null else {
+        { Actions.share(ctx, repo.diagnose(reportUrls)) }
+    }
     when (val s = loader.state) {
         LoadState.Loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
@@ -101,6 +107,7 @@ fun <T> LoadBox(
             text = s.message,
             action = "Try again" to loader.refresh,
             secondary = webUrl?.let { u -> "Open website" to { Actions.openUrl(ctx, u) } },
+            report = report,
         )
         is LoadState.Ready -> Column {
             if (loader.refreshing) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -111,6 +118,7 @@ fun <T> LoadBox(
                     text = "The page may not be published yet, or its layout changed.",
                     action = "Refresh" to loader.refresh,
                     secondary = webUrl?.let { u -> "Open website" to { Actions.openUrl(ctx, u) } },
+                    report = report,
                 )
             } else content(s.loaded.data)
         }
@@ -133,6 +141,7 @@ fun Message(
     text: String? = null,
     action: Pair<String, () -> Unit>? = null,
     secondary: Pair<String, () -> Unit>? = null,
+    report: (() -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxWidth().padding(24.dp),
@@ -144,6 +153,11 @@ fun Message(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             action?.let { (label, go) -> Button(onClick = go) { Text(label) } }
             secondary?.let { (label, go) -> OutlinedButton(onClick = go) { Text(label) } }
+        }
+        report?.let {
+            TextButton(onClick = it) { Text("Send report") }
+            Text("Shares what the app received, so the problem can be fixed.", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         }
     }
 }

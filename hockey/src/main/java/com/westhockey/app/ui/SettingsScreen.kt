@@ -159,6 +159,10 @@ fun SettingsScreen() {
                 repo.clearCache()
                 Toast.makeText(ctx, "Saved pages cleared", Toast.LENGTH_SHORT).show()
             }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Clear saved pages") }
+            TextButton(onClick = {
+                val urls = (Repository.LEAGUE_PAGES + repo.triedUrls()).distinct().take(8)
+                Actions.share(ctx, repo.diagnose(urls))
+            }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Send a problem report") }
             TextButton(onClick = { Actions.openUrl(ctx, Repository.WEST_LEAGUE_PAGE) }, modifier = Modifier.padding(horizontal = 8.dp)) {
                 Text("Open the West Hockey League website")
             }

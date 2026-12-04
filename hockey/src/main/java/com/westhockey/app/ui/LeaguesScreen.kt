@@ -90,7 +90,7 @@ fun LeaguesScreen() {
                     FilterChip(selected = gender == g.name, onClick = { gender = g.name }, label = { Text(g.label) })
                 }
             }
-            LoadBox(divisions, Repository.WEST_LEAGUE_PAGE, "No divisions found", { it.isEmpty() }) { all ->
+            LoadBox(divisions, Repository.WEST_LEAGUE_PAGE, "No divisions found", { it.isEmpty() }, Repository.LEAGUE_PAGES) { all ->
                 val shown = all.filter { d ->
                     (gender == null || d.gender.name == gender) &&
                         (query.isBlank() || d.name.contains(query, true))

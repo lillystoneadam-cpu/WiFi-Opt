@@ -53,26 +53,61 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
         }
 
         var problem: String? = null
+        var html: String? = null
+        var data: T? = null
         try {
-            var html = loader.fetch(url)
-            var data = withContext(Dispatchers.Default) { parse(Parsers.parse(html, url)) }
-            if (isEmpty(data) && allowRender) {
-                loader.render(url)?.let { rendered ->
-                    val d2 = withContext(Dispatchers.Default) { parse(Parsers.parse(rendered, url)) }
-                    if (!isEmpty(d2)) { html = rendered; data = d2 }
-                }
-            }
-            if (!isEmpty(data) || saved == null || isEmpty(saved.data)) {
-                withContext(Dispatchers.IO) { file.writeText(html) }
-                return Loaded(data, System.currentTimeMillis(), false).also { memory[url] = it }
-            }
-            problem = "The page loaded but had no data. Showing the saved copy."
+            val fetched = loader.fetch(url)
+            html = fetched
+            data = withContext(Dispatchers.Default) { parse(Parsers.parse(fetched, url)) }
         } catch (e: Exception) {
             problem = friendly(e)
         }
+        // The plain download failed (e.g. the site blocks apps) or had no data (the page fills
+        // itself in with JavaScript): load it in an invisible browser and wait for the data.
+        if ((data == null || isEmpty(data)) && allowRender) {
+            val rendered = runCatching {
+                loader.render(url) { h -> runCatching { !isEmpty(parse(Parsers.parse(h, url))) }.getOrDefault(false) }
+            }.getOrNull()
+            if (rendered != null) {
+                val d2 = withContext(Dispatchers.Default) { runCatching { parse(Parsers.parse(rendered, url)) }.getOrNull() }
+                if (d2 != null && (data == null || !isEmpty(d2))) {
+                    html = rendered; data = d2
+                    if (!isEmpty(d2)) problem = null
+                }
+            }
+        }
+        lastPages[url] = PageReport(html, problem)
+        val page = html
+        val result = data
+        if (result != null && page != null && (!isEmpty(result) || saved == null || isEmpty(saved.data))) {
+            withContext(Dispatchers.IO) { file.writeText(page) }
+            return Loaded(result, System.currentTimeMillis(), false).also { memory[url] = it }
+        }
+        if (data != null) problem = problem ?: "The page loaded but had no data. Showing the saved copy."
         if (saved != null) return saved.copy(error = problem).also { memory[url] = it }
         throw LoadException(problem ?: "Could not load the page.")
     }
+
+    private class PageReport(val html: String?, val error: String?)
+    private val lastPages = ConcurrentHashMap<String, PageReport>()
+
+    /** Text report of what the app received for [urls], for the user to send when a page won't read. */
+    fun diagnose(urls: List<String>): String = buildString {
+        appendLine("West Hockey app report (version ${appVersion()})")
+        for (u in urls) {
+            val p = lastPages[u]
+            val html = p?.html ?: cacheFile(u).takeIf { it.exists() }?.readText()
+            append(Diagnostics.report(u, html, p?.error ?: if (p == null && html == null) "Not loaded yet" else null))
+            appendLine()
+        }
+    }
+
+    /** Every page tried since the app started. */
+    fun triedUrls(): List<String> = lastPages.keys.toList()
+
+    private fun appVersion(): String = runCatching {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName
+    }.getOrNull() ?: "?"
 
     private fun friendly(e: Exception): String = when (e) {
         is java.net.UnknownHostException -> "No internet connection."
@@ -94,7 +129,7 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
             async { runCatching { load(url, force, DAY, parse = { Parsers.parseDivisions(it) }, isEmpty = { it.isEmpty() }) } }
         }.map { it.await() }
         val ok = loads.mapNotNull { it.getOrNull() }
-        val fromSite = ok.flatMap { it.data }
+        val fromSite = ok.flatMap { it.data }.filter { isWest(it) }
         val extra = custom.map { divisionFromLink(it) }
         val all = (fromSite + extra).distinctBy { it.url }
             .sortedWith(compareBy({ it.gender.ordinal }, { it.tier }, { it.name }))
@@ -148,7 +183,16 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
         val LEAGUE_PAGES = listOf(
             WEST_LEAGUE_PAGE,
             "https://west.englandhockey.co.uk/adult-leagues-competitions",
+            "https://west.englandhockey.co.uk/competitions",
         )
+
+        /** Slugs like "2026-2027-123-adult-north-west-mens-group-..." belong to other areas. */
+        fun isWest(d: Division): Boolean {
+            val slug = d.url.substringAfterLast('/')
+            val group = Regex("^\\d{4}-\\d{4}-\\d+-(?:adult-)?(.+?)-group-").find(slug)?.groupValues?.get(1)
+                ?: return true
+            return group.startsWith("west")
+        }
 
         /** A division from a link the user pasted, e.g. a ".../competitions/<name>/table" page. */
         fun divisionFromLink(link: String): Division {

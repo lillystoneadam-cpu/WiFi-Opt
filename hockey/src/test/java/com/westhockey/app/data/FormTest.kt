@@ -53,3 +53,16 @@ class NamesTest {
         assertEquals("Premier Division", Names.shortDivisionName("West Open - Men's Premier Division"))
     }
 }
+
+class DiagnosticsTest {
+    @Test
+    fun reportSummarisesPage() {
+        val html = """<html><head><title>West League</title></head><body>
+            <a href="/competitions/2026-2027-1-adult-west-open---mens-group-2-west-open---mens-premier-division">Prem</a>
+            <table><tr><th>Team</th><th>Pts</th></tr><tr><td>Bath</td><td>9</td></tr></table></body></html>"""
+        val r = Diagnostics.report("https://west.englandhockey.co.uk/x", html, null)
+        assertEquals(true, r.contains("Title: West League"))
+        assertEquals(true, r.contains("divisions=1"))
+        assertEquals(true, r.contains("Team | Pts"))
+    }
+}

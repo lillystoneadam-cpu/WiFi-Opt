@@ -2,14 +2,13 @@ package com.westhockey.app.data
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.os.Handler
-import android.os.Looper
+import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.delay
 import org.json.JSONTokener
 import org.jsoup.Jsoup
 import kotlin.coroutines.resume
@@ -33,43 +32,45 @@ class HtmlLoader(private val context: Context) {
             .body()
     }
 
-    /** Returns the page after its scripts ran, or null if it did not load in time. */
-    suspend fun render(url: String, settleMs: Long = 3_000, timeoutMs: Long = 30_000): String? =
-        withContext(Dispatchers.Main) {
-            withTimeoutOrNull(timeoutMs) { renderInWebView(url, settleMs) }
-        }
-
+    /**
+     * Loads [url] in an invisible WebView and returns the page once [ready] says its data is
+     * there (checked every 1.5 s), or the last page seen when [timeoutMs] runs out.
+     */
     @SuppressLint("SetJavaScriptEnabled")
-    private suspend fun renderInWebView(url: String, settleMs: Long): String? =
-        suspendCancellableCoroutine { cont ->
+    suspend fun render(url: String, timeoutMs: Long = 30_000, ready: (String) -> Boolean): String? =
+        withContext(Dispatchers.Main) {
             val web = WebView(context.applicationContext)
-            val handler = Handler(Looper.getMainLooper())
-            var done = false
-            fun finish(html: String?) {
-                if (done) return
-                done = true
-                handler.removeCallbacksAndMessages(null)
+            try {
+                CookieManager.getInstance().setAcceptCookie(true)
+                web.settings.javaScriptEnabled = true
+                web.settings.domStorageEnabled = true
+                web.settings.userAgentString = USER_AGENT
+                web.webViewClient = WebViewClient()
+                web.loadUrl(url)
+                val start = System.currentTimeMillis()
+                var last: String? = null
+                delay(2_000)
+                while (System.currentTimeMillis() - start < timeoutMs) {
+                    val html = outerHtml(web)
+                    if (!html.isNullOrBlank()) {
+                        last = html
+                        if (withContext(Dispatchers.Default) { ready(html) }) return@withContext html
+                    }
+                    delay(1_500)
+                }
+                last
+            } finally {
                 web.stopLoading()
                 web.destroy()
-                if (cont.isActive) cont.resume(html)
             }
-            web.settings.javaScriptEnabled = true
-            web.settings.domStorageEnabled = true
-            web.settings.userAgentString = USER_AGENT
-            web.webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView, loadedUrl: String) {
-                    handler.removeCallbacksAndMessages(null)
-                    handler.postDelayed({
-                        view.evaluateJavascript("document.documentElement.outerHTML") { json ->
-                            val html = runCatching { JSONTokener(json).nextValue() as? String }.getOrNull()
-                            finish(html)
-                        }
-                    }, settleMs)
-                }
-            }
-            cont.invokeOnCancellation { handler.post { finish(null) } }
-            web.loadUrl(url)
         }
+
+    private suspend fun outerHtml(web: WebView): String? = suspendCancellableCoroutine { cont ->
+        web.evaluateJavascript("document.documentElement.outerHTML") { json ->
+            val html = runCatching { JSONTokener(json).nextValue() as? String }.getOrNull()
+            if (cont.isActive) cont.resume(html)
+        }
+    }
 
     companion object {
         const val USER_AGENT =
