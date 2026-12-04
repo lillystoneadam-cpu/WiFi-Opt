@@ -12,8 +12,8 @@ android {
         applicationId = "com.westhockey.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
     }
 
     buildTypes {
@@ -49,4 +49,5 @@ dependencies {
     implementation("org.jsoup:jsoup:1.18.1")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

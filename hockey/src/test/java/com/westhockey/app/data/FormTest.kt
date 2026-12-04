@@ -86,3 +86,34 @@ class ListingPageTest {
         assertEquals("Women's Leagues 2026/27", d[2].group)
     }
 }
+
+class JsonDataTest {
+    @Test
+    fun sourcesAndDivisions() {
+        val doc = Parsers.parse(
+            """<h2>Women's Leagues 2026/27</h2><div data-module="competitions-group">
+               <div data-url="https://ehdwapi.englandhockey.co.uk/api/competitiongroups/bd56" data-url-key="KEY1"></div></div>
+               <h2>Open / Men's League 2026/27</h2><div data-url="https://ehdwapi.englandhockey.co.uk/api/competitiongroups/ac80"></div>""",
+            "https://west.englandhockey.co.uk/competitions",
+        )
+        val src = JsonData.sources(doc)
+        assertEquals(2, src.size)
+        assertEquals("KEY1", src[1].key)
+        assertEquals("Open / Men's League 2026/27", src[1].heading)
+
+        val json = JsonData.parse(
+            """{"Name":"Women's Leagues 2026/27","Id":"g1","Competitions":[
+                 {"Name":"Premier Division","Slug":"2026-2027-1-adult-west-womens-group-2-west-womens-premier-division","Teams":[{"Name":"Bath 1","Id":"t1"}]},
+                 {"Name":"Division 1 North","Slug":"2026-2027-1-adult-west-womens-group-3-west-womens-division-1-north"}]}""",
+        )
+        val d = JsonData.divisions(json, src[0].heading, "https://west.englandhockey.co.uk")
+        assertEquals(2, d.size)
+        assertEquals(Gender.WOMEN, d[0].gender)
+        assertEquals("https://west.englandhockey.co.uk/competitions/2026-2027-1-adult-west-womens-group-2-west-womens-premier-division", d[0].url)
+        assertEquals(1, d[1].tier)
+
+        val byId = JsonData.divisions(JsonData.parse("""[{"id":"abc-123","title":"Premier"}]"""), "Open / Men's League", "https://west.englandhockey.co.uk")
+        assertEquals("https://west.englandhockey.co.uk/competitions/abc-123", byId.single().url)
+        assertEquals(Gender.MEN, byId.single().gender)
+    }
+}

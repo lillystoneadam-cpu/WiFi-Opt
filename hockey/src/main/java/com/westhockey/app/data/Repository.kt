@@ -98,6 +98,15 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
             problem = friendly(e)
         }
         report.fetchError = problem
+        val staticEmpty = data == null || isEmpty(data)
+        val staticHtml = report.staticHtml
+        if (staticEmpty && staticHtml != null) staticHtml.let { h ->
+            runCatching {
+                val doc = Parsers.parse(h, url)
+                noteAppScript(doc)
+                JsonData.sources(doc).take(3).forEach { src -> serviceJson(src.url, src.key, force) }
+            }
+        }
         // The plain download failed (e.g. the site blocks apps) or had no data (the page fills
         // itself in with JavaScript): load it in an invisible browser and wait for the data.
         if ((data == null || isEmpty(data)) && allowRender) {
@@ -112,6 +121,7 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
                 report.renderedHtml = r.html
                 report.renderStatus = r.status
                 report.requests = r.requests
+                report.console = r.console
                 val rendered = r.html
                 val d2 = rendered?.let { h -> runCatching { parse(Parsers.parse(h, url)) }.getOrNull() }
                 if (rendered != null && d2 != null && (data == null || !isEmpty(d2))) {
@@ -137,12 +147,14 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
         @Volatile var fetchError: String? = null
         @Volatile var renderStatus: String? = null
         @Volatile var requests: List<String> = emptyList()
+        @Volatile var console: List<String> = emptyList()
     }
     private val lastPages = ConcurrentHashMap<String, PageReport>()
 
     /** Text report of what the app received for [urls], for the user to send when a page won't read. */
     fun diagnose(urls: List<String>): String = buildString {
         appendLine("West Hockey app report (version ${appVersion()})")
+        append(diagnoseService())
         for (u in urls) {
             val p = lastPages[u]
             if (p == null) {
@@ -157,9 +169,28 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
                         appendLine("Requests made by the page (${p.requests.size}):")
                         p.requests.take(40).forEach { appendLine("  $it") }
                     }
+                    if (p.console.isNotEmpty()) {
+                        appendLine("Browser console:")
+                        p.console.take(15).forEach { appendLine("  $it") }
+                    }
                 }
             }
             appendLine()
+        }
+    }
+
+    /** The data-service part of a problem report. */
+    fun diagnoseService(): String = buildString {
+        if (serviceCalls.isEmpty()) return@buildString
+        appendLine("== Data service calls (${serviceCalls.size})")
+        serviceCalls.entries.take(6).forEach { (u, v) ->
+            appendLine("-- $u")
+            v.first.forEach { appendLine("   $it") }
+            v.second?.let { appendLine("   body: " + it.take(1500).replace(Regex("\\s+"), " ")) }
+        }
+        appScriptNotes?.let { notes ->
+            appendLine("== app.js")
+            notes.forEach { appendLine("   …$it…") }
         }
     }
 
@@ -187,7 +218,14 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
     /** All West divisions, from the league pages plus any division links the user added. */
     suspend fun divisions(force: Boolean = false, custom: List<String> = emptyList()): Loaded<List<Division>> = coroutineScope {
         val loads = LEAGUE_PAGES.map { url ->
-            async { runCatching { load(url, force, DAY, parse = { Parsers.parseDivisions(it) }, isEmpty = { it.isEmpty() }) } }
+            async {
+                runCatching {
+                    // The West pages fill their lists from the data service: ask it directly first.
+                    val api = runCatching { divisionsFromService(url, force) }.getOrNull()
+                    if (api != null && api.data.isNotEmpty()) api
+                    else load(url, force, DAY, parse = { Parsers.parseDivisions(it) }, isEmpty = { it.isEmpty() })
+                }
+            }
         }.map { it.await() }
         val ok = loads.mapNotNull { it.getOrNull() }
         val fromSite = ok.flatMap { it.data }.filter { isWest(it) }
@@ -198,6 +236,59 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
             throw LoadException(loads.firstNotNullOfOrNull { it.exceptionOrNull()?.message } ?: "No divisions found on the West Hockey League pages.")
         }
         Loaded(all, ok.minOfOrNull { it.fetchedAt } ?: System.currentTimeMillis(), ok.all { it.fromCache }, ok.firstNotNullOfOrNull { it.error })
+    }
+
+    /** Divisions from the data-service lists on a West page (one list per heading). */
+    private suspend fun divisionsFromService(pageUrl: String, force: Boolean): Loaded<List<Division>> {
+        val key = "service:$pageUrl"
+        @Suppress("UNCHECKED_CAST")
+        (memory[key] as Loaded<List<Division>>?)?.let { if (!force && System.currentTimeMillis() - it.fetchedAt < DAY) return it }
+        val html = rawPage(pageUrl, force)
+        val doc = Parsers.parse(html, pageUrl)
+        noteAppScript(doc)
+        val divisions = JsonData.sources(doc).flatMap { src ->
+            val json = serviceJson(src.url, src.key, force) ?: return@flatMap emptyList<Division>()
+            JsonData.divisions(JsonData.parse(json), src.heading, SITE)
+        }
+        return Loaded(divisions, System.currentTimeMillis(), false).also { if (divisions.isNotEmpty()) memory[key] = it }
+    }
+
+    /** Page HTML, downloaded (and saved) or the saved copy when offline. */
+    private suspend fun rawPage(url: String, force: Boolean): String {
+        val file = cacheFile("raw:$url")
+        if (!force && file.exists() && System.currentTimeMillis() - file.lastModified() < DAY) return file.readText()
+        return try {
+            loader.fetch(url).also { withContext(Dispatchers.IO) { file.writeText(it) } }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (file.exists()) file.readText() else throw e
+        }
+    }
+
+    /** JSON from the data service, saved for offline use; attempts are kept for problem reports. */
+    private suspend fun serviceJson(url: String, key: String?, force: Boolean): String? {
+        val file = cacheFile("json:$url")
+        if (!force && file.exists() && System.currentTimeMillis() - file.lastModified() < HOUR) return file.readText()
+        val r = loader.fetchApi(url, key)
+        serviceCalls[url] = r.attempts to r.body
+        if (r.body != null) withContext(Dispatchers.IO) { file.writeText(r.body) }
+        return r.body ?: file.takeIf { it.exists() }?.readText()
+    }
+
+    private val serviceCalls = ConcurrentHashMap<String, Pair<List<String>, String?>>()
+    @Volatile private var appScriptNotes: List<String>? = null
+
+    /** Once: the parts of the site's app.js that use data-url / data-url-key, for problem reports. */
+    private suspend fun noteAppScript(doc: Document) {
+        if (appScriptNotes != null) return
+        val src = doc.select("script[src]").map { it.absUrl("src") }.firstOrNull { "/assets/js/app" in it } ?: return
+        appScriptNotes = runCatching {
+            val js = loader.fetch(src)
+            Regex("urlKey|url-key|UrlKey|ehdwapi|Subscription-Key|x-api-key|apikey|headers\\s*:", RegexOption.IGNORE_CASE)
+                .findAll(js).map { it.range.first }.distinctBy { it / 300 }.take(8)
+                .map { i -> js.substring(maxOf(0, i - 150), minOf(js.length, i + 250)).replace(Regex("\\s+"), " ") }.toList()
+        }.getOrElse { listOf("could not read app.js: ${it.message}") }
     }
 
     suspend fun table(div: Division, force: Boolean = false) =
@@ -241,6 +332,7 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
         private const val DAY = 24 * HOUR
 
         /** The West site's list of every division (filled in by JavaScript after loading). */
+        const val SITE = "https://west.englandhockey.co.uk"
         const val WEST_LEAGUE_PAGE = "https://west.englandhockey.co.uk/competitions"
         val LEAGUE_PAGES = listOf(
             WEST_LEAGUE_PAGE,

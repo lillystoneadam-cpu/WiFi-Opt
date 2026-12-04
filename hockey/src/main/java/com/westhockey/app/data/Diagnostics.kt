@@ -42,7 +42,7 @@ object Diagnostics {
         }
         val dataAttrs = doc.select("*").flatMap { e ->
             e.attributes().filter { it.key.startsWith("data-") && it.key !in setOf("data-src", "data-srcset") }
-                .map { "${e.tagName()}[${it.key}=${it.value.take(80)}]" }
+                .map { "${e.tagName()}[${it.key}=${it.value.take(250)}]" }
         }.distinct()
         if (dataAttrs.isNotEmpty()) appendLine("data- attributes: " + dataAttrs.take(20).joinToString("  "))
         doc.select("script[src]").map { it.absUrl("src") }.filter { "google" !in it }.take(12)
