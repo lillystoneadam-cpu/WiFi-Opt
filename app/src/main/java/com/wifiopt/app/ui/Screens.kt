@@ -35,6 +35,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import android.net.wifi.WifiManager
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -164,25 +168,37 @@ fun PermissionScreen(onGrant: () -> Unit) {
 @Composable
 fun ScanScreen(state: WifiUiState, onScan: () -> Unit) {
     var band by rememberSaveable { mutableStateOf<Band?>(null) }
+    var auto by rememberSaveable { mutableStateOf(false) }
     val shown = state.aps.filter { band == null || it.band == band }
+
+    // Auto-refresh: trigger a scan periodically while enabled. Android still rate-limits to
+    // ~4 scans / 2 min, so between fresh scans it returns the latest cached results.
+    LaunchedEffect(auto) {
+        while (auto) { onScan(); delay(12_000) }
+    }
+
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Nearby networks", style = MaterialTheme.typography.titleLarge)
                 Text(
                     if (state.lastScanMillis == 0L) "Not scanned yet"
-                    else "${state.aps.size} found · " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(state.lastScanMillis)),
+                    else "${state.aps.size} found · strongest first · " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(state.lastScanMillis)),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             if (state.scanning) CircularProgressIndicator(Modifier.size(24.dp))
             else Button(onClick = onScan) { Text("Scan") }
         }
+
+        if (state.connection != null) LiveSignalGraph()
+
         Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             FilterChip(selected = band == null, onClick = { band = null }, label = { Text("All") })
             listOf(Band.GHZ_2_4, Band.GHZ_5, Band.GHZ_6).forEach { b ->
                 FilterChip(selected = band == b, onClick = { band = b }, label = { Text(b.label) })
             }
+            FilterChip(selected = auto, onClick = { auto = !auto }, label = { Text(if (auto) "Auto ●" else "Auto") })
         }
         if (!state.locationEnabled) Notice("Location is turned off. Android won't return WiFi scan results until it's on.")
         state.message?.let { Notice(it) }
@@ -191,6 +207,63 @@ fun ScanScreen(state: WifiUiState, onScan: () -> Unit) {
         }
     }
 }
+
+/** A live line graph of the connected network's signal, sampled twice a second. */
+@Composable
+private fun LiveSignalGraph() {
+    val context = LocalContext.current
+    val wifi = remember { context.applicationContext.getSystemService(WifiManager::class.java) }
+    val history = remember { mutableStateListOf<Int>() }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val r = try {
+                @Suppress("DEPRECATION") val v = wifi?.connectionInfo?.rssi ?: 0
+                if (v == 0 || v < -127) 0 else v
+            } catch (_: Throwable) { 0 }
+            if (r != 0) { history.add(r); if (history.size > 60) history.removeAt(0) }
+            delay(500)
+        }
+    }
+    Card(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Column(Modifier.padding(12.dp)) {
+            val last = history.lastOrNull()
+            Text(
+                "Connected signal (live)" + if (last != null) " · $last dBm · ${signalQuality(last)}" else "",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.height(6.dp))
+            Canvas(Modifier.fillMaxWidth().height(80.dp)) {
+                val n = history.size
+                if (n >= 2) {
+                    val dx = size.width / (n - 1).toFloat()
+                    fun yOf(r: Int) = size.height * (1f - ((r + 90).coerceIn(0, 60) / 60f))
+                    for (i in 1 until n) {
+                        drawLine(
+                            Color(0xFF23D6B8),
+                            Offset((i - 1) * dx, yOf(history[i - 1])),
+                            Offset(i * dx, yOf(history[i])),
+                            strokeWidth = 4f,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val OUI = mapOf(
+    "00:1A:11" to "Google", "3C:5A:B4" to "Google", "F4:F5:E8" to "Google",
+    "B0:39:56" to "Netgear", "A0:40:A0" to "Netgear", "20:E5:2A" to "Netgear",
+    "50:C7:BF" to "TP-Link", "C0:06:C3" to "TP-Link", "AC:84:C6" to "TP-Link",
+    "00:1D:D8" to "Microsoft", "68:7F:74" to "Cisco", "00:0C:29" to "VMware",
+    "E0:91:F5" to "Samsung", "88:36:6C" to "Samsung", "DC:A6:32" to "Raspberry Pi",
+    "B8:27:EB" to "Raspberry Pi", "AC:22:0B" to "Asus", "2C:FD:A1" to "Asus",
+    "00:1C:DF" to "BT", "F8:8F:CA" to "BT/Plusnet", "A0:63:91" to "Virgin Media",
+    "64:7C:34" to "Sky", "F4:92:BF" to "Sky", "00:90:4C" to "TalkTalk",
+)
+
+private fun vendorOf(bssid: String): String = OUI[bssid.uppercase().take(8)] ?: ""
 
 @Composable
 private fun ApRow(ap: AccessPoint, connected: Boolean) {
@@ -215,6 +288,13 @@ private fun ApRow(ap: AccessPoint, connected: Boolean) {
                         ap.security,
                     ).filter { it.isNotBlank() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
+                )
+                val vendor = vendorOf(ap.bssid)
+                Text(
+                    ap.bssid + if (vendor.isNotBlank()) " · $vendor" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
