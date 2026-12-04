@@ -54,15 +54,35 @@ import com.wifiopt.app.ui.PermissionScreen
 import com.wifiopt.app.ui.ScanScreen
 import com.wifiopt.app.ui.SpeedScreen
 
+private val PremiumDark = darkColorScheme(
+    primary = Color(0xFF23D6B8),
+    onPrimary = Color(0xFF05201B),
+    secondary = Color(0xFF7FB2FF),
+    background = Color(0xFF0B1420),
+    onBackground = Color(0xFFEAF2FB),
+    surface = Color(0xFF16273F),
+    onSurface = Color(0xFFEAF2FB),
+    surfaceVariant = Color(0xFF1E3350),
+    onSurfaceVariant = Color(0xFF9DB2C9),
+    outline = Color(0xFF34506F),
+)
+
+private val PremiumLight = lightColorScheme(
+    primary = Color(0xFF00897B),
+    onPrimary = Color(0xFFFFFFFF),
+    secondary = Color(0xFF1565C0),
+    background = Color(0xFFF5F8FB),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFE3E9F0),
+    onSurfaceVariant = Color(0xFF52627A),
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             val dark = isSystemInDarkTheme()
-            MaterialTheme(
-                colorScheme = if (dark) darkColorScheme(primary = Color(0xFF90CAF9))
-                else lightColorScheme(primary = Color(0xFF1565C0))
-            ) { App() }
+            MaterialTheme(colorScheme = if (dark) PremiumDark else PremiumLight) { App() }
         }
     }
 }
