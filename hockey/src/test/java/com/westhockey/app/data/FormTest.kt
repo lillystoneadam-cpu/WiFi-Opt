@@ -66,3 +66,23 @@ class DiagnosticsTest {
         assertEquals(true, r.contains("Team | Pts"))
     }
 }
+
+class ListingPageTest {
+    @Test
+    fun divisionsUnderGenderHeadings() {
+        val doc = Parsers.parse(
+            """<div><h2>Open / Men's League 2026/27</h2><div class="list"><ul>
+              <li><a href="/competitions/20938b45-e863-4cc9-837f-0ef4070fa397">Premier Division</a></li>
+              <li><a href="/competitions/11111111-e863-4cc9-837f-0ef4070fa397">Division 2 West</a></li></ul></div>
+              <h2>Women's Leagues 2026/27</h2><div class="list"><ul>
+              <li><a href="/competitions/22222222-e863-4cc9-837f-0ef4070fa397">Premier Division</a></li></ul></div>
+              <h2>Girls Leagues 2026/27</h2><ul><li><a href="/competitions/33333333-aaaa">U14 North</a></li></ul></div>""",
+            "https://west.englandhockey.co.uk/competitions",
+        )
+        val d = Parsers.parseDivisions(doc)
+        assertEquals(4, d.size)
+        assertEquals(listOf(Gender.MEN, Gender.MEN, Gender.WOMEN, Gender.JUNIOR), d.map { it.gender })
+        assertEquals("https://west.englandhockey.co.uk/competitions/20938b45-e863-4cc9-837f-0ef4070fa397", d[0].url)
+        assertEquals("Women's Leagues 2026/27", d[2].group)
+    }
+}

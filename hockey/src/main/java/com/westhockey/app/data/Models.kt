@@ -1,7 +1,7 @@
 package com.westhockey.app.data
 
 /** Men's, women's or mixed. Taken from the division's name or web address. */
-enum class Gender(val label: String) { MEN("Men"), WOMEN("Women"), MIXED("Mixed / Other") }
+enum class Gender(val label: String) { MEN("Men / Open"), WOMEN("Women"), JUNIOR("Junior"), MIXED("Mixed / Other") }
 
 /**
  * One league division, e.g. "West Open - Men's Piran Division 2".
@@ -13,6 +13,8 @@ data class Division(
     val gender: Gender,
     /** Lower is higher in the pyramid: Premier = 0, Division 1 = 1 ... Unknown = 99. */
     val tier: Int,
+    /** Heading the division was listed under on the website, e.g. "Women's Leagues 2026/27". */
+    val group: String? = null,
 ) {
     val tableUrl get() = "$url/table"
     val fixturesUrl get() = "$url/fixtures"

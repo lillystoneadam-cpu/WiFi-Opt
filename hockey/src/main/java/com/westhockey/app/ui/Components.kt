@@ -99,8 +99,17 @@ fun <T> LoadBox(
         { Actions.share(ctx, repo.diagnose(reportUrls)) }
     }
     when (val s = loader.state) {
-        LoadState.Loading -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+        LoadState.Loading -> Column(
+            Modifier.fillMaxWidth().padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             CircularProgressIndicator()
+            Text(
+                "Loading from the England Hockey website. Some pages fill in slowly, so the first load can take up to 40 seconds; after that it's saved.",
+                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         is LoadState.Failed -> Message(
             title = "Couldn't load this",

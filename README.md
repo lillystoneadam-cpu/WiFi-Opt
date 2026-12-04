@@ -40,7 +40,7 @@ Requires Android 8.0 or newer.
 
 # West Hockey (second app in this repo: `hockey/`)
 
-An unofficial Android app for the [West Hockey League](https://west.englandhockey.co.uk/adult-leagues-competitions). It reads the public England Hockey league pages and saves them on the phone, so they also open offline.
+An unofficial Android app for the [West Hockey League](https://west.englandhockey.co.uk/competitions). It reads the public England Hockey league pages and saves them on the phone, so they also open offline.
 
 | Where | What it does |
 | --- | --- |
@@ -50,6 +50,6 @@ An unofficial Android app for the [West Hockey League](https://west.englandhocke
 | **Team** page | The same detail as My team for any team, plus *Set as my team* and *Follow* (bell). |
 | **Notifications** | Checks every 1–12 hours (Settings) and notifies new results for your team and followed teams, plus an optional match-day reminder. The first check of a division only records existing results, so old games are not announced. |
 
-How the data is read: division links come from the West Hockey League page; each division's `/table`, `/fixtures` and `/stats` pages are parsed by meaning (headers such as *Pts*, rows with two team links, scores like *3 – 1*) rather than fixed layouts. If a page fills itself in with JavaScript, the app renders it in an invisible WebView and reads the result. If the table page can't be read, the table is worked out from the results. Kit colours are read from the team/club page when listed; otherwise you can set them (badge colours are otherwise made up). Each screen has an open-in-browser button to check against the website.
+How the data is read: division links come from the West competitions page (west.englandhockey.co.uk/competitions, which fills itself in with JavaScript); each division's `/table`, `/fixtures` and `/stats` pages are parsed by meaning (headers such as *Pts*, rows with two team links, scores like *3 – 1*) rather than fixed layouts. If a page fills itself in with JavaScript, the app renders it in an invisible WebView and reads the result. If the table page can't be read, the table is worked out from the results. Kit colours are read from the team/club page when listed; otherwise you can set them (badge colours are otherwise made up). Each screen has an open-in-browser button to check against the website.
 
 Build: `./gradlew :hockey:assembleDebug` → `hockey/build/outputs/apk/debug/hockey-debug.apk`. CI uploads it as the `WestHockey-debug-apk` artifact, and on `main` publishes it as the `west-hockey-latest` release.

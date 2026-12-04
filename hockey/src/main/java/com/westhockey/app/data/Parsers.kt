@@ -26,7 +26,7 @@ object Parsers {
 
     /** Every division linked from a league page (e.g. the West Hockey League page). */
     fun parseDivisions(doc: Document): List<Division> {
-        data class Found(val url: String, val slug: String, var name: String)
+        data class Found(val url: String, val slug: String, var name: String, val heading: String?)
         val found = LinkedHashMap<String, Found>()
         for (a in doc.select("a[href]")) {
             val abs = a.absUrl("href").ifEmpty { a.attr("href") }
@@ -38,7 +38,7 @@ object Parsers {
             val usable = text.length > 3 && text.lowercase(Locale.UK) !in tabWords
             val existing = found[base]
             if (existing == null) {
-                found[base] = Found(base, slug, if (usable) text else Names.nameFromSlug(slug))
+                found[base] = Found(base, slug, if (usable) text else Names.nameFromSlug(slug), sectionHeading(a))
             } else if (usable && existing.name == Names.nameFromSlug(slug)) {
                 existing.name = text
             }
@@ -49,10 +49,29 @@ object Parsers {
         return found.values
             .filter { newest == null || Names.seasonOf(it.slug).let { s -> s == null || s == newest } }
             .map {
-                val genderText = it.name + " " + it.slug
-                Division(it.name, it.url, Names.genderOf(genderText), Names.tierOf(it.name))
+                // The link text ("Premier Division") often lacks men/women: the heading above has it.
+                val own = Names.genderOf(it.name + " " + it.slug)
+                val gender = if (own != Gender.MIXED) own else Names.genderOf(it.heading ?: "")
+                Division(it.name, it.url, gender, Names.tierOf(it.name), it.heading)
             }
             .sortedWith(compareBy({ it.gender.ordinal }, { it.tier }, { it.name }))
+    }
+
+    /** Text of the nearest h1–h6 above [el] in the page. */
+    private fun sectionHeading(el: Element): String? {
+        var cur: Element? = el
+        var depth = 0
+        while (cur != null && depth < 15) {
+            var sib = cur.previousElementSibling()
+            var hops = 0
+            while (sib != null && hops < 200) {
+                val h = if (sib.tagName().matches(Regex("h[1-6]"))) sib else sib.select("h1, h2, h3, h4, h5, h6").lastOrNull()
+                h?.text()?.trim()?.takeIf { it.length in 2..80 }?.let { return it }
+                sib = sib.previousElementSibling(); hops++
+            }
+            cur = cur.parent(); depth++
+        }
+        return null
     }
 
     // ---------------------------------------------------------------- generic grids

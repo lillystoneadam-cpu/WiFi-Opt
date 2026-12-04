@@ -1,7 +1,12 @@
 package com.westhockey.app.data
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
@@ -30,6 +35,10 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
     private val dir = File(context.filesDir, "pages").apply { mkdirs() }
     private val memory = ConcurrentHashMap<String, Loaded<*>>()
 
+    /** Downloads run here, so leaving a screen does not cancel a slow page half way. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val inFlight = ConcurrentHashMap<String, Deferred<Loaded<*>>>()
+
     /** Parses a page; falls back to the rendered page when the plain one has no data. */
     private suspend fun <T> load(
         url: String,
@@ -41,54 +50,94 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
     ): Loaded<T> {
         @Suppress("UNCHECKED_CAST")
         val mem = memory[url] as Loaded<T>?
-        val now = System.currentTimeMillis()
-        if (!force && mem != null && now - mem.fetchedAt < maxAgeMs) return mem
+        if (!force && mem != null && System.currentTimeMillis() - mem.fetchedAt < maxAgeMs) return mem
+        // One download per page at a time; a second screen asking for it waits for the first.
+        val job = synchronized(inFlight) {
+            inFlight[url] ?: scope.async(start = CoroutineStart.LAZY) {
+                loadNow(url, force, maxAgeMs, allowRender, parse, isEmpty) as Loaded<*>
+            }.also { d ->
+                inFlight[url] = d
+                d.invokeOnCompletion { inFlight.remove(url, d) }
+            }
+        }
+        job.start()
+        @Suppress("UNCHECKED_CAST")
+        return job.await() as Loaded<T>
+    }
 
+    private suspend fun <T> loadNow(
+        url: String,
+        force: Boolean,
+        maxAgeMs: Long,
+        allowRender: Boolean,
+        parse: (Document) -> T,
+        isEmpty: (T) -> Boolean,
+    ): Loaded<T> {
+        val now = System.currentTimeMillis()
         val file = cacheFile(url)
-        val saved: Loaded<T>? = if (file.exists()) withContext(Dispatchers.Default) {
+        val saved: Loaded<T>? = if (file.exists()) {
             runCatching { Loaded(parse(Parsers.parse(file.readText(), url)), file.lastModified(), true) }.getOrNull()
         } else null
         if (!force && saved != null && now - saved.fetchedAt < maxAgeMs && !isEmpty(saved.data)) {
             memory[url] = saved; return saved
         }
 
+        val report = PageReport()
+        lastPages[url] = report
         var problem: String? = null
         var html: String? = null
         var data: T? = null
         try {
             val fetched = loader.fetch(url)
+            report.staticHtml = fetched
             html = fetched
-            data = withContext(Dispatchers.Default) { parse(Parsers.parse(fetched, url)) }
+            data = parse(Parsers.parse(fetched, url))
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             problem = friendly(e)
         }
+        report.fetchError = problem
         // The plain download failed (e.g. the site blocks apps) or had no data (the page fills
         // itself in with JavaScript): load it in an invisible browser and wait for the data.
         if ((data == null || isEmpty(data)) && allowRender) {
-            val rendered = runCatching {
+            val r = try {
                 loader.render(url) { h -> runCatching { !isEmpty(parse(Parsers.parse(h, url))) }.getOrDefault(false) }
-            }.getOrNull()
-            if (rendered != null) {
-                val d2 = withContext(Dispatchers.Default) { runCatching { parse(Parsers.parse(rendered, url)) }.getOrNull() }
-                if (d2 != null && (data == null || !isEmpty(d2))) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                report.renderStatus = "failed: ${e.message}"; null
+            }
+            if (r != null) {
+                report.renderedHtml = r.html
+                report.renderStatus = r.status
+                report.requests = r.requests
+                val rendered = r.html
+                val d2 = rendered?.let { h -> runCatching { parse(Parsers.parse(h, url)) }.getOrNull() }
+                if (rendered != null && d2 != null && (data == null || !isEmpty(d2))) {
                     html = rendered; data = d2
                     if (!isEmpty(d2)) problem = null
                 }
             }
         }
-        lastPages[url] = PageReport(html, problem)
         val page = html
         val result = data
         if (result != null && page != null && (!isEmpty(result) || saved == null || isEmpty(saved.data))) {
-            withContext(Dispatchers.IO) { file.writeText(page) }
-            return Loaded<T>(result, System.currentTimeMillis(), false).also { memory[url] = it }
+            if (!isEmpty(result)) withContext(Dispatchers.IO) { file.writeText(page) }
+            return Loaded<T>(result, System.currentTimeMillis(), false).also { if (!isEmpty(result)) memory[url] = it }
         }
         if (data != null) problem = problem ?: "The page loaded but had no data. Showing the saved copy."
         if (saved != null) return saved.copy(error = problem).also { memory[url] = it }
         throw LoadException(problem ?: "Could not load the page.")
     }
 
-    private class PageReport(val html: String?, val error: String?)
+    private class PageReport {
+        @Volatile var staticHtml: String? = null
+        @Volatile var renderedHtml: String? = null
+        @Volatile var fetchError: String? = null
+        @Volatile var renderStatus: String? = null
+        @Volatile var requests: List<String> = emptyList()
+    }
     private val lastPages = ConcurrentHashMap<String, PageReport>()
 
     /** Text report of what the app received for [urls], for the user to send when a page won't read. */
@@ -96,8 +145,20 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
         appendLine("West Hockey app report (version ${appVersion()})")
         for (u in urls) {
             val p = lastPages[u]
-            val html = p?.html ?: cacheFile(u).takeIf { it.exists() }?.readText()
-            append(Diagnostics.report(u, html, p?.error ?: if (p == null && html == null) "Not loaded yet" else null))
+            if (p == null) {
+                val cached = cacheFile(u).takeIf { it.exists() }?.readText()
+                append(Diagnostics.report(u, cached, if (cached == null) "Not loaded yet" else "(saved copy)"))
+            } else {
+                append(Diagnostics.report(u, p.staticHtml, p.fetchError))
+                if (p.renderStatus != null) {
+                    appendLine("-- in-app browser: ${p.renderStatus}")
+                    p.renderedHtml?.let { append(Diagnostics.report("$u (browser)", it, null)) }
+                    if (p.requests.isNotEmpty()) {
+                        appendLine("Requests made by the page (${p.requests.size}):")
+                        p.requests.take(40).forEach { appendLine("  $it") }
+                    }
+                }
+            }
             appendLine()
         }
     }
@@ -179,11 +240,11 @@ class Repository(private val context: Context, private val loader: HtmlLoader = 
         private const val HOUR = 60 * 60 * 1000L
         private const val DAY = 24 * HOUR
 
-        const val WEST_LEAGUE_PAGE = "https://west.englandhockey.co.uk/adult-leagues-competitions/west-hockey-league"
+        /** The West site's list of every division (filled in by JavaScript after loading). */
+        const val WEST_LEAGUE_PAGE = "https://west.englandhockey.co.uk/competitions"
         val LEAGUE_PAGES = listOf(
             WEST_LEAGUE_PAGE,
             "https://west.englandhockey.co.uk/adult-leagues-competitions",
-            "https://west.englandhockey.co.uk/competitions",
         )
 
         /** Slugs like "2026-2027-123-adult-north-west-mens-group-..." belong to other areas. */

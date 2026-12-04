@@ -36,6 +36,33 @@ object Diagnostics {
         val classes = doc.select("[class]").flatMap { it.classNames() }.groupingBy { it }.eachCount()
             .filter { it.value >= 5 }.entries.sortedByDescending { it.value }.take(15)
         appendLine("Common classes: " + classes.joinToString { "${it.key}×${it.value}" })
+        // How the page loads its data: placeholders, data-* attributes, scripts.
+        doc.select(":containsOwn(Please wait), :containsOwn(Loading)").take(2).forEach { el ->
+            appendLine("Placeholder: " + (el.parent() ?: el).outerHtml().replace(Regex("\\s+"), " ").take(600))
+        }
+        val dataAttrs = doc.select("*").flatMap { e ->
+            e.attributes().filter { it.key.startsWith("data-") && it.key !in setOf("data-src", "data-srcset") }
+                .map { "${e.tagName()}[${it.key}=${it.value.take(80)}]" }
+        }.distinct()
+        if (dataAttrs.isNotEmpty()) appendLine("data- attributes: " + dataAttrs.take(20).joinToString("  "))
+        doc.select("script[src]").map { it.absUrl("src") }.filter { "google" !in it }.take(12)
+            .forEach { appendLine("script: $it") }
+        doc.select("script:not([src])").map { it.data() }
+            .filter { d -> listOf("api", "competition", "fixture", "league").any { d.contains(it, true) } }
+            .take(4).forEach { d ->
+                val i = listOf("api", "competition", "fixture", "league").map { d.indexOf(it, ignoreCase = true) }.filter { it >= 0 }.min()
+                appendLine("inline script: " + d.substring(maxOf(0, i - 120), minOf(d.length, i + 280)).replace(Regex("\\s+"), " "))
+            }
+        val divisionLike = doc.select("a, button, [onclick], [role=button], li, td").filter { e ->
+            e.ownText().length in 3..60 && Regex("(?i)division|premier|conference|league|tier").containsMatchIn(e.ownText())
+        }.take(25)
+        if (divisionLike.isNotEmpty()) {
+            appendLine("Division-like items (${divisionLike.size}):")
+            divisionLike.forEach { e ->
+                val attrs = e.attributes().joinToString(" ") { "${it.key}=${it.value.take(90)}" }
+                appendLine("  <${e.tagName()} $attrs> ${e.ownText()}")
+            }
+        }
         appendLine("Parsed: divisions=${Parsers.parseDivisions(doc).size}, table rows=${Parsers.parseTable(doc).size}, " +
             "matches=${Parsers.parseFixtures(doc).size}, stat tables=${Parsers.parseStats(doc).tables.size}")
         appendLine("Text start: ${text.take(500)}")

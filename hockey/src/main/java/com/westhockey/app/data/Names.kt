@@ -18,6 +18,7 @@ object Names {
     fun genderOf(text: String): Gender {
         val t = text.lowercase(Locale.UK)
         return when {
+            Regex("\\bboys?\\b|\\bgirls?\\b|junior|\\bu1\\d\\b|under[ -]?1\\d").containsMatchIn(t) -> Gender.JUNIOR
             Regex("women|ladies|womens|\\bladies\\b|\\bwmn\\b").containsMatchIn(t) -> Gender.WOMEN
             Regex("\\bmen\\b|\\bmens\\b|men's|\\bmen-|-mens-|-mens$|---mens").containsMatchIn(t) -> Gender.MEN
             else -> Gender.MIXED
