@@ -48,7 +48,7 @@ import com.wifiopt.app.ui.MapScreen
 import com.wifiopt.app.ui.OptimiseScreen
 import com.wifiopt.app.ui.SecurityScreen
 import com.wifiopt.app.ui.SignalsScreen
-import com.wifiopt.app.ui.MetalScreen
+import com.wifiopt.app.ui.ToolsScreen
 import com.wifiopt.app.ui.MyWifiScreen
 import com.wifiopt.app.ui.PermissionScreen
 import com.wifiopt.app.ui.ScanScreen
@@ -101,7 +101,7 @@ private val CORE_PERMISSIONS = buildList {
     if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.NEARBY_WIFI_DEVICES)
 }
 
-private enum class AppTab(val label: String) { WIFI("WiFi"), SIGNALS("Signals"), MAP("Map"), SECURITY("Security"), OPTIMISE("Optimise"), METAL("Metal") }
+private enum class AppTab(val label: String) { WIFI("WiFi"), SIGNALS("Signals"), MAP("Map"), SECURITY("Security"), OPTIMISE("Optimise"), METAL("Tools") }
 private val WIFI_PAGES = listOf("Networks", "Channels", "Speed", "My WiFi")
 
 @Composable
@@ -182,7 +182,7 @@ private fun App(vm: WifiViewModel = viewModel(), signals: SignalsViewModel = vie
                         }
                     },
                 )
-                AppTab.METAL -> MetalScreen()
+                AppTab.METAL -> ToolsScreen()
             }
         }
     }
