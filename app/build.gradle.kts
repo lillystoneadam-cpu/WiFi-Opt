@@ -12,8 +12,8 @@ android {
         applicationId = "com.wifiopt.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 8
+        versionName = "0.7.0"
     }
 
     buildTypes {
@@ -44,6 +44,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // OpenStreetMap map view for the street heat map (no API key needed).
     implementation("org.osmdroid:osmdroid-android:6.1.20")
 
