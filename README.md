@@ -5,7 +5,8 @@ An Android app for getting the best out of **your own** WiFi.
 | Tab | What it does |
 | --- | --- |
 | **Signals** | Live meter (WiFi, 4G, 5G over the last 2 minutes), every mobile cell the phone hears (RSRP/RSRQ/SINR, band, channel), Bluetooth LE devices and GPS satellites. |
-| **Map** | Walk-around heatmap: tap where you stand on a floor-plan grid; each tap records WiFi, 4G and 5G. Switch layers to see strong/weak areas. Stored only on the phone. |
+| **Map > Street map** | Real-map (OpenStreetMap) heat map of coverage: each reading is pinned to your GPS position. Tap *Record here*, or turn on *Auto* and walk (a reading every 5/10/25/50 m when GPS is within ±25 m). WiFi / 4G / 5G layers, filter by WiFi network, tap a reading for details, a list of weak areas, and export to GeoJSON (Google Earth, QGIS) or CSV. Stored only on the phone. |
+| **Map > Floor plan** | Indoor heatmap: tap where you stand on a floor-plan grid; each tap records WiFi, 4G and 5G. Switch layers to see strong/weak areas. Stored only on the phone. |
 | **Security** | Nearby networks ranked from least to most secure (Open, WEP, WPA/TKIP, WPS, WPA2, WPA3), with what it means and how to fix your own. |
 | **Optimise** | Health score and a prioritised list of fixes for your WiFi, mobile signal and phone settings, with buttons that open the right settings screen. |
 | **WiFi > Networks** | Lists nearby networks with signal (dBm), band (2.4 / 5 / 6 GHz), channel, channel width, WiFi standard and security. |

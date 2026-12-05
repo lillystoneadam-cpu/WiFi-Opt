@@ -65,6 +65,8 @@ data class SignalsState(
     val cells: List<CellReading> = emptyList(),
     val networkLabel: String = "",     // e.g. "5G (NSA)", "4G LTE"
     val wifiRssi: Int? = null,
+    /** Name of the connected WiFi network, when Android reveals it. */
+    val wifiSsid: String? = null,
     val ble: List<BleDevice> = emptyList(),
     val bleScanning: Boolean = false,
     val bleMessage: String? = null,
@@ -112,10 +114,12 @@ class SignalsViewModel(app: Application) : AndroidViewModel(app) {
 
     @Suppress("DEPRECATION")
     private fun sample() {
-        val rssi = wifi.connectionInfo?.rssi?.takeIf { it > -127 && it < 0 && wifi.connectionInfo.networkId != -1 }
+        val info = wifi.connectionInfo
+        val rssi = info?.rssi?.takeIf { it > -127 && it < 0 && info.networkId != -1 }
+        val ssid = info?.ssid?.trim('"')?.takeIf { rssi != null && it.isNotBlank() && it != "<unknown ssid>" }
         _state.update { s ->
             val sample = LiveSample(System.currentTimeMillis(), rssi, s.servingLte?.dbm, s.servingNr?.dbm)
-            s.copy(wifiRssi = rssi, history = (s.history + sample).takeLast(120))
+            s.copy(wifiRssi = rssi, wifiSsid = ssid, history = (s.history + sample).takeLast(120))
         }
     }
 

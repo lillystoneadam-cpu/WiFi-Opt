@@ -32,6 +32,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -246,6 +248,19 @@ private fun CellRow(c: CellReading) {
 
 @Composable
 fun MapScreen(vm: SignalsViewModel) {
+    var mode by rememberSaveable { mutableStateOf(0) }
+    Column(Modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = mode) {
+            Tab(selected = mode == 0, onClick = { mode = 0 }, text = { Text("Street map") })
+            Tab(selected = mode == 1, onClick = { mode = 1 }, text = { Text("Floor plan") })
+        }
+        if (mode == 0) StreetMapPanel(vm) else FloorPlanMap(vm)
+    }
+}
+
+/** Indoor map: the user taps where they stand on a grid that stands for their floor plan. */
+@Composable
+private fun FloorPlanMap(vm: SignalsViewModel) {
     val context = LocalContext.current
     val store = remember { SignalMapStore(context) }
     val points = remember { mutableStateListOf<MapPoint>().apply { addAll(store.load()) } }
