@@ -45,4 +45,42 @@ class GeoSignalMapTest {
         assertEquals(0xFF2E7D32.toInt(), green)
         assertEquals(0, GeoMath.heatArgb(0.5f, 0) ushr 24)
     }
+
+    private val sample = listOf(
+        GeoReading(51.4545, -2.5879, 6.5f, -55, "Home \"5G\", upstairs", -95, null, 1_700_000_000_000),
+        GeoReading(51.4546, -2.5880, 8f, null, null, -101, -110, 1_700_000_060_000),
+    )
+
+    @Test
+    fun geoJsonExportImportsBack() {
+        val back = GeoSignalStore.parseImport(GeoSignalStore.toGeoJson(sample))
+        assertEquals(sample, back)
+    }
+
+    @Test
+    fun csvExportImportsBack() {
+        val back = GeoSignalStore.parseImport(GeoSignalStore.toCsv(sample))
+        assertEquals(sample, back)
+    }
+
+    @Test
+    fun ownJsonImportsBack() {
+        assertEquals(sample, GeoSignalStore.parseImport(GeoSignalStore.toJson(sample)))
+    }
+
+    @Test
+    fun mergeSkipsDuplicatesAndSortsByTime() {
+        val extra = GeoReading(51.0, -2.0, 5f, -70, null, null, null, 1_600_000_000_000)
+        val merged = GeoSignalStore.merge(sample, sample + extra)
+        assertEquals(3, merged.size)
+        assertEquals(extra, merged.first())
+    }
+
+    @Test
+    fun csvWithOtherColumnOrderStillImports() {
+        val rs = GeoSignalStore.fromCsv("lon,lat,wifi\n-2.5,51.4,-60\n,,\n")
+        assertEquals(1, rs.size)
+        assertEquals(-60, rs[0].wifi)
+        assertEquals(51.4, rs[0].lat, 1e-9)
+    }
 }

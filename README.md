@@ -5,7 +5,7 @@ An Android app for getting the best out of **your own** WiFi.
 | Tab | What it does |
 | --- | --- |
 | **Signals** | Live meter (WiFi, 4G, 5G over the last 2 minutes), every mobile cell the phone hears (RSRP/RSRQ/SINR, band, channel), Bluetooth LE devices and GPS satellites. |
-| **Map > Street map** | Real-map (OpenStreetMap) heat map of coverage: each reading is pinned to your GPS position. Tap *Record here*, or turn on *Auto* and walk (a reading every 5/10/25/50 m when GPS is within ±25 m). WiFi / 4G / 5G layers, filter by WiFi network, tap a reading for details, a list of weak areas, and export to GeoJSON (Google Earth, QGIS) or CSV. Stored only on the phone. |
+| **Map > Street map** | Real-map (OpenStreetMap) heat map of coverage: each reading is pinned to your GPS position. Tap *Record here*, or turn on *Auto* and walk (a reading every 5/10/25/50 m when GPS is within ±25 m). WiFi / 4G / 5G layers, filter by WiFi network, tap a reading for details, a list of weak areas, and export to GeoJSON (Google Earth, QGIS) or CSV, and import those files back (duplicates skipped). Opens zoomed to fit everything you have mapped; *Show all* zooms back out. Readings are kept between visits and app updates. Stored only on the phone. |
 | **Map > Floor plan** | Indoor heatmap: tap where you stand on a floor-plan grid; each tap records WiFi, 4G and 5G. Switch layers to see strong/weak areas. Stored only on the phone. |
 | **Security** | Nearby networks ranked from least to most secure (Open, WEP, WPA/TKIP, WPS, WPA2, WPA3), with what it means and how to fix your own. |
 | **Optimise** | Health score and a prioritised list of fixes for your WiFi, mobile signal and phone settings, with buttons that open the right settings screen. |
@@ -54,3 +54,7 @@ An unofficial Android app for the [West Hockey League](https://west.englandhocke
 How the data is read: division links come from the West competitions page (west.englandhockey.co.uk/competitions, which fills itself in with JavaScript); each division's `/table`, `/fixtures` and `/stats` pages are parsed by meaning (headers such as *Pts*, rows with two team links, scores like *3 – 1*) rather than fixed layouts. If a page fills itself in with JavaScript, the app renders it in an invisible WebView and reads the result. If the table page can't be read, the table is worked out from the results. Kit colours are read from the team/club page when listed; otherwise you can set them (badge colours are otherwise made up). Each screen has an open-in-browser button to check against the website.
 
 Build: `./gradlew :hockey:assembleDebug` → `hockey/build/outputs/apk/debug/hockey-debug.apk`. CI uploads it as the `WestHockey-debug-apk` artifact, and on `main` publishes it as the `west-hockey-latest` release.
+
+## Signing
+
+Both apps are signed with the fixed debug key in `keystore/debug.keystore`, so each new release installs over the previous one and keeps its saved data. It is a debug key, committed on purpose for sideloaded personal builds; it is not for Play Store releases.

@@ -177,6 +177,103 @@ class GeoSignalStore(private val context: Context) {
             return JSONObject().put("type", "FeatureCollection").put("features", features).toString(2)
         }
 
+        /** Reads a file exported by this app (GeoJSON, CSV, or the app's own JSON). */
+        fun parseImport(text: String): List<GeoReading> {
+            val t = text.trimStart('\uFEFF', ' ', '\n', '\r', '\t')
+            return when {
+                t.startsWith("{") -> fromGeoJson(t)
+                t.startsWith("[") -> fromJson(t)
+                else -> fromCsv(t)
+            }
+        }
+
+        fun fromGeoJson(text: String): List<GeoReading> {
+            val root = JSONObject(text)
+            val features = root.optJSONArray("features") ?: return emptyList()
+            val out = mutableListOf<GeoReading>()
+            for (i in 0 until features.length()) {
+                val f = features.optJSONObject(i) ?: continue
+                val coords = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+                if (coords.length() < 2) continue
+                val p = f.optJSONObject("properties") ?: JSONObject()
+                fun int(k: String) = if (p.has(k) && !p.isNull(k)) p.optInt(k) else null
+                out += GeoReading(
+                    lat = coords.getDouble(1), lon = coords.getDouble(0),
+                    accuracy = p.optDouble("accuracy_m", 0.0).toFloat(),
+                    wifi = int("wifi_dbm"),
+                    ssid = if (p.has("wifi_ssid") && !p.isNull("wifi_ssid")) p.getString("wifi_ssid") else null,
+                    lte = int("lte_dbm"), nr = int("nr_dbm"),
+                    time = parseTime(p.optString("time")),
+                )
+            }
+            return out
+        }
+
+        fun fromCsv(text: String): List<GeoReading> {
+            val lines = text.lines().filter { it.isNotBlank() }
+            if (lines.isEmpty()) return emptyList()
+            val head = csvFields(lines[0]).map { it.trim().lowercase() }
+            fun col(vararg names: String) = names.firstNotNullOfOrNull { n -> head.indexOf(n).takeIf { it >= 0 } }
+            val iLat = col("latitude", "lat") ?: return emptyList()
+            val iLon = col("longitude", "lon", "lng") ?: return emptyList()
+            val iTime = col("time"); val iAcc = col("accuracy_m", "accuracy")
+            val iWifi = col("wifi_dbm", "wifi"); val iSsid = col("wifi_ssid", "ssid")
+            val iLte = col("lte_dbm", "lte"); val iNr = col("nr_dbm", "nr")
+            return lines.drop(1).mapNotNull { line ->
+                val f = csvFields(line)
+                fun at(i: Int?) = i?.let { f.getOrNull(it) }?.trim()?.takeIf { it.isNotEmpty() }
+                val lat = at(iLat)?.toDoubleOrNull() ?: return@mapNotNull null
+                val lon = at(iLon)?.toDoubleOrNull() ?: return@mapNotNull null
+                GeoReading(
+                    lat, lon, at(iAcc)?.toFloatOrNull() ?: 0f,
+                    at(iWifi)?.toDoubleOrNull()?.toInt(), at(iSsid),
+                    at(iLte)?.toDoubleOrNull()?.toInt(), at(iNr)?.toDoubleOrNull()?.toInt(),
+                    parseTime(at(iTime)),
+                )
+            }
+        }
+
+        /** Splits one CSV line, allowing quoted fields with "" for a quote. */
+        internal fun csvFields(line: String): List<String> {
+            val out = mutableListOf<String>()
+            val cur = StringBuilder()
+            var quoted = false
+            var i = 0
+            while (i < line.length) {
+                val c = line[i]
+                when {
+                    quoted && c == '"' && line.getOrNull(i + 1) == '"' -> { cur.append('"'); i++ }
+                    c == '"' -> quoted = !quoted
+                    c == ',' && !quoted -> { out += cur.toString(); cur.clear() }
+                    else -> cur.append(c)
+                }
+                i++
+            }
+            out += cur.toString()
+            return out
+        }
+
+        private fun parseTime(s: String?): Long {
+            if (s.isNullOrBlank()) return 0L
+            s.toLongOrNull()?.let { return it }
+            for (pattern in listOf("yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss")) {
+                runCatching { SimpleDateFormat(pattern, Locale.UK).apply { isLenient = false }.parse(s)?.time }
+                    .getOrNull()?.let { return it }
+            }
+            return 0L
+        }
+
+        /**
+         * Adds [incoming] to [existing], skipping readings already there (same place to ~1 m and
+         * same time to the second), and keeps them in time order.
+         */
+        fun merge(existing: List<GeoReading>, incoming: List<GeoReading>): List<GeoReading> {
+            fun key(r: GeoReading) = Triple(r.time / 1000, Math.round(r.lat * 1e5), Math.round(r.lon * 1e5))
+            val seen = existing.map(::key).toMutableSet()
+            val added = incoming.filter { seen.add(key(it)) }
+            return (existing + added).sortedBy { it.time }
+        }
+
         fun toCsv(readings: List<GeoReading>): String = buildString {
             val iso = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.UK)
             appendLine("time,latitude,longitude,accuracy_m,wifi_dbm,wifi_ssid,lte_dbm,nr_dbm")

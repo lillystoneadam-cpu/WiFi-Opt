@@ -14,6 +14,9 @@ import android.location.LocationManager
 import android.os.Looper
 import android.view.MotionEvent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -68,7 +73,9 @@ import com.wifiopt.app.MapLayer
 import com.wifiopt.app.SignalMapMath
 import com.wifiopt.app.SignalsViewModel
 import org.osmdroid.config.Configuration
+import kotlinx.coroutines.delay
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
@@ -101,6 +108,26 @@ fun StreetMapPanel(vm: SignalsViewModel) {
     var menu by remember { mutableStateOf(false) }
     var confirmClear by remember { mutableStateOf(false) }
     var centreOn by remember { mutableStateOf<GeoPoint?>(null) }
+    var fitAll by remember { mutableStateOf(0) }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            val text = context.contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() } ?: ""
+            val incoming = GeoSignalStore.parseImport(text)
+            if (incoming.isEmpty()) {
+                Toast.makeText(context, "No readings found in that file", Toast.LENGTH_LONG).show()
+            } else {
+                val merged = GeoSignalStore.merge(readings.toList(), incoming)
+                val added = merged.size - readings.size
+                readings.clear(); readings.addAll(merged)
+                store.save(merged)
+                fitAll++
+                Toast.makeText(context, "Imported $added new reading${if (added == 1) "" else "s"} (${incoming.size - added} already here)", Toast.LENGTH_LONG).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(context, "Couldn't import: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
     val s by vm.state.collectAsStateWithLifecycle()
 
     DisposableEffect(Unit) { vm.startLive(); onDispose { vm.stopLive() } }
@@ -133,7 +160,10 @@ fun StreetMapPanel(vm: SignalsViewModel) {
     val shown = readings.filter { layer != MapLayer.WIFI || ssidFilter == null || it.ssid == ssidFilter }
 
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Column(
+            Modifier.zIndex(1f).fillMaxWidth().background(MaterialTheme.colorScheme.surface)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 MapLayer.entries.forEach { l -> FilterChip(selected = layer == l, onClick = { layer = l }, label = { Text(l.label) }) }
                 if (layer == MapLayer.WIFI && ssids.size > 1) {
@@ -157,12 +187,12 @@ fun StreetMapPanel(vm: SignalsViewModel) {
         }
 
         SignalStreetMap(
-            readings = shown, layer = layer, me = location, centreOn = centreOn,
+            readings = shown, layer = layer, me = location, centreOn = centreOn, fitAll = fitAll,
             onCentred = { centreOn = null }, onTap = { selected = it },
-            modifier = Modifier.weight(1f).fillMaxWidth(),
+            modifier = Modifier.weight(1f).fillMaxWidth().clipToBounds(),
         )
 
-        Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Column(Modifier.zIndex(1f).background(MaterialTheme.colorScheme.surface).heightIn(max = 260.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Button(enabled = location != null, onClick = {
                     val loc = location ?: return@Button
@@ -172,6 +202,7 @@ fun StreetMapPanel(vm: SignalsViewModel) {
                 IconButton(enabled = location != null, onClick = { location?.let { centreOn = GeoPoint(it.latitude, it.longitude) } }) {
                     Icon(Icons.Filled.LocationOn, "Centre on me")
                 }
+                TextButton(enabled = readings.isNotEmpty(), onClick = { fitAll++ }) { Text("Show all") }
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -183,6 +214,12 @@ fun StreetMapPanel(vm: SignalsViewModel) {
                     })
                     DropdownMenuItem(text = { Text("Export CSV (spreadsheet)") }, enabled = readings.isNotEmpty(), onClick = {
                         export(context, "csv", "text/csv", GeoSignalStore.toCsv(readings)); menu = false
+                    })
+                    DropdownMenuItem(text = { Text("Show all mapped areas") }, enabled = readings.isNotEmpty(), onClick = {
+                        fitAll++; menu = false
+                    })
+                    DropdownMenuItem(text = { Text("Import readings (GeoJSON or CSV)") }, onClick = {
+                        importer.launch(arrayOf("*/*")); menu = false
                     })
                     DropdownMenuItem(text = { Text("Clear all readings") }, enabled = readings.isNotEmpty(), onClick = {
                         confirmClear = true; menu = false
@@ -297,6 +334,7 @@ private fun SignalStreetMap(
     layer: MapLayer,
     me: Location?,
     centreOn: GeoPoint?,
+    fitAll: Int,
     onCentred: () -> Unit,
     onTap: (GeoReading) -> Unit,
     modifier: Modifier,
@@ -339,15 +377,21 @@ private fun SignalStreetMap(
         onDispose { lifecycle.removeObserver(obs); mapView.onPause(); mapView.onDetach() }
     }
 
-    // First view: the latest readings if there are any, otherwise where the phone is.
+    // First view: zoomed to fit every mapped reading, otherwise where the phone is.
     LaunchedEffect(readings.isNotEmpty(), me != null) {
         if (placed) return@LaunchedEffect
-        val target = readings.lastOrNull()?.let { GeoPoint(it.lat, it.lon) } ?: me?.let { GeoPoint(it.latitude, it.longitude) }
-        if (target != null) {
+        if (readings.isNotEmpty()) {
+            fitReadings(mapView, readings, animate = false)
+            placed = true
+        } else if (me != null) {
             mapView.controller.setZoom(18.0)
-            mapView.controller.setCenter(target)
+            mapView.controller.setCenter(GeoPoint(me.latitude, me.longitude))
             placed = true
         }
+    }
+    // "Show all" button and after an import.
+    LaunchedEffect(fitAll) {
+        if (fitAll > 0 && readings.isNotEmpty()) { fitReadings(mapView, readings, animate = true); placed = true }
     }
     LaunchedEffect(centreOn) {
         centreOn?.let {
@@ -364,6 +408,24 @@ private fun SignalStreetMap(
         overlay.onTap = onTap
         mv.invalidate()
     }
+}
+
+/** Zooms and moves the map so every reading is on screen. */
+private suspend fun fitReadings(mapView: MapView, readings: List<GeoReading>, animate: Boolean) {
+    // The map can't fit a box until it has been laid out.
+    var waited = 0
+    while ((mapView.width == 0 || mapView.height == 0) && waited < 3000) { delay(50); waited += 50 }
+    val lats = readings.map { it.lat }; val lons = readings.map { it.lon }
+    val n = lats.max(); val s = lats.min(); val e = lons.max(); val w = lons.min()
+    // A single spot (or readings all within a few metres) gets a street-level view.
+    if (GeoMath.distance(n, w, s, e) < 30 || mapView.width == 0) {
+        mapView.controller.setZoom(18.0)
+        mapView.controller.setCenter(GeoPoint((n + s) / 2, (e + w) / 2))
+        return
+    }
+    val pad = 0.0001 // ~10 m, so edge blobs aren't cut off
+    mapView.zoomToBoundingBox(BoundingBox(n + pad, e + pad, s - pad, w - pad), animate, 80)
+    if (mapView.zoomLevelDouble > 19.0) mapView.controller.setZoom(19.0)
 }
 
 /** Draws each reading as a soft coloured blob (radius in metres), plus dots and your position. */
