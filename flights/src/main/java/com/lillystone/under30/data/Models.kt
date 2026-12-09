@@ -28,6 +28,8 @@ data class Deal(
     val fact: String,
     val things: List<String>,
     val expired: Boolean,
+    val lat: Double? = null,
+    val lon: Double? = null,
 )
 
 data class Feed(val updated: LocalDate?, val deals: List<Deal>)
@@ -91,6 +93,8 @@ object FeedParser {
             fact = o.optString("fact"),
             things = things,
             expired = o.optString("status") == "expired",
+            lat = o.optDouble("lat").takeIf { !it.isNaN() },
+            lon = o.optDouble("lon").takeIf { !it.isNaN() },
         )
     }
 

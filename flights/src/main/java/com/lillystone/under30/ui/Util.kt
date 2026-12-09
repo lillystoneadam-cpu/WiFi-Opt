@@ -3,6 +3,8 @@ package com.lillystone.under30.ui
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.provider.CalendarContract
+import java.time.ZoneId
 import android.widget.Toast
 import com.lillystone.under30.data.Deal
 import java.time.LocalDate
@@ -55,5 +57,25 @@ fun shareDeal(ctx: Context, d: Deal) {
     try {
         ctx.startActivity(Intent.createChooser(send, "Share deal").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     } catch (_: Exception) {
+    }
+}
+
+/** Opens the phone's calendar with an all-day "Flight to ..." event filled in. */
+fun addToCalendar(ctx: Context, d: Deal) {
+    val date = d.date ?: return
+    val start = date.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
+    val i = Intent(Intent.ACTION_INSERT)
+        .setData(CalendarContract.Events.CONTENT_URI)
+        .putExtra(CalendarContract.Events.TITLE, "Flight to ${d.city} (${money(d.price)})")
+        .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+        .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 86_400_000L)
+        .putExtra(CalendarContract.Events.EVENT_LOCATION, "${d.fromName} (${d.from}) to ${d.city} (${d.to})")
+        .putExtra(CalendarContract.Events.DESCRIPTION, "${d.airline}, one way, ${money(d.price)} when seen. Check the live price: ${skyscannerUrl(d)}")
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        ctx.startActivity(i)
+    } catch (e: Exception) {
+        Toast.makeText(ctx, "No calendar app found", Toast.LENGTH_SHORT).show()
     }
 }

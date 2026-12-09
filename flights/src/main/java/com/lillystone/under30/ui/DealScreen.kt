@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.EventAvailable
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Flight
 import androidx.compose.material.icons.filled.PhotoLibrary
@@ -96,6 +97,11 @@ private fun DealDetail(d: Deal, back: () -> Unit) {
                         colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
                     ) { Text("Skyscanner") }
                     OutlinedButton(onClick = { openUrl(ctx, googleFlightsUrl(d)) }, modifier = Modifier.weight(1f).height(52.dp)) { Text("Google Flights") }
+                }
+                if (d.date != null) {
+                    OutlinedButton(onClick = { addToCalendar(ctx, d) }, modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(48.dp)) {
+                        Icon(Icons.Filled.EventAvailable, null, Modifier.padding(end = 8.dp).size(18.dp)); Text("Add to my calendar")
+                    }
                 }
                 Text(
                     "Fare seen ${d.foundAt?.let { shortDate(it) } ?: "recently"}${if (d.source.isNotBlank()) " on ${d.source}" else ""}. Prices change fast and usually exclude bags.",

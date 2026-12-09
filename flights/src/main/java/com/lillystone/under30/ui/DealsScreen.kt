@@ -193,7 +193,7 @@ private fun FeaturedCard(d: Deal, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DealRow(d: Deal, onClick: () -> Unit) {
+fun DealRow(d: Deal, onClick: () -> Unit) {
     val wiki = rememberWiki(d)
     Card(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick),

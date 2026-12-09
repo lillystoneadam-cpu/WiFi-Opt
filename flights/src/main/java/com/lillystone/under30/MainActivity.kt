@@ -15,7 +15,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FlightTakeoff
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material3.Icon
@@ -45,6 +47,8 @@ import com.lillystone.under30.data.Prefs
 import com.lillystone.under30.data.Repo
 import com.lillystone.under30.notify.DealWorker
 import com.lillystone.under30.ui.AlertsScreen
+import com.lillystone.under30.ui.CalendarScreen
+import com.lillystone.under30.ui.MapScreen
 import com.lillystone.under30.ui.DealScreen
 import com.lillystone.under30.ui.DealsScreen
 import com.lillystone.under30.ui.ExploreScreen
@@ -75,6 +79,8 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab("deals", "Deals", Icons.Filled.FlightTakeoff),
+    Tab("calendar", "Calendar", Icons.Filled.CalendarMonth),
+    Tab("map", "Map", Icons.Filled.Map),
     Tab("explore", "Explore", Icons.Filled.TravelExplore),
     Tab("alerts", "Alerts", Icons.Filled.NotificationsActive),
 )
@@ -137,7 +143,7 @@ private fun AppRoot(pendingDeal: String?, consumed: () -> Unit) {
                         selected = route == t.route,
                         onClick = { nav.goToTab(t.route) },
                         icon = { Icon(t.icon, null) },
-                        label = { Text(t.label) },
+                        label = { Text(t.label, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primary,
                             selectedIconColor = MaterialTheme.colorScheme.onPrimary,
@@ -152,6 +158,8 @@ private fun AppRoot(pendingDeal: String?, consumed: () -> Unit) {
             modifier = Modifier.padding(bottom = pad.calculateBottomPadding()).consumeWindowInsets(pad),
         ) {
             composable("deals") { DealsScreen(open = { nav.navigate("deal/${Uri.encode(it)}") }) }
+            composable("calendar") { CalendarScreen(open = { nav.navigate("deal/${Uri.encode(it)}") }) }
+            composable("map") { MapScreen(open = { nav.navigate("deal/${Uri.encode(it)}") }) }
             composable("explore") { ExploreScreen() }
             composable("alerts") { AlertsScreen() }
             composable("deal/{id}") { e ->
