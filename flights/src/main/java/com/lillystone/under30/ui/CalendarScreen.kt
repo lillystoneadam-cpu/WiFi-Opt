@@ -29,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,9 +61,10 @@ fun CalendarScreen(open: (String) -> Unit) {
     val feed by repo.feed.collectAsState()
     val tier by repo.tier.collectAsState()
     val excluded by repo.excluded.collectAsState()
+    val from by repo.from.collectAsState()
     val cs = MaterialTheme.colorScheme
     val today = LocalDate.now()
-    val live = feed?.deals.orEmpty().filter { FeedParser.isLive(it, tier, excluded) }
+    val live = repo.visible(feed, tier, excluded, from)
     val dated = live.filter { it.date != null }
     val flexible = live.filter { it.date == null }.sortedBy { it.price }
     val byDay: Map<LocalDate, List<Deal>> = dated.groupBy { it.date!! }
@@ -71,6 +73,15 @@ fun CalendarScreen(open: (String) -> Unit) {
 
     var month by remember { mutableStateOf(dated.minOfOrNull { it.date!! }?.let { YearMonth.from(it) } ?: firstMonth) }
     var selected by remember { mutableStateOf<LocalDate?>(null) }
+
+    // When a filter changes, clear the picked day and move to a month that has deals if this one is now empty.
+    val filterKey = "$tier|$from|${excluded.sorted()}|${feed?.updated}|${feed?.deals?.size}"
+    LaunchedEffect(filterKey) {
+        selected = null
+        if (dated.none { YearMonth.from(it.date!!) == month }) {
+            dated.minOfOrNull { it.date!! }?.let { month = YearMonth.from(it) }
+        }
+    }
 
     LazyColumn(Modifier.fillMaxSize().background(cs.background), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
@@ -82,6 +93,7 @@ fun CalendarScreen(open: (String) -> Unit) {
                 )
             }
         }
+        item { FilterBar(includeTier = true) }
         // Month strip: jump to any month, with how many deals it has.
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -81,12 +81,11 @@ fun MapScreen(open: (String) -> Unit) {
     val feed by repo.feed.collectAsState()
     val tier by repo.tier.collectAsState()
     val excluded by repo.excluded.collectAsState()
-    var from by remember { mutableStateOf("ALL") }
+    val from by repo.from.collectAsState()
     var selected by remember { mutableStateOf<String?>(null) }
     var fitTick by remember { mutableIntStateOf(0) }
 
-    val shown = feed?.deals.orEmpty()
-        .filter { FeedParser.isLive(it, tier, excluded) && (from == "ALL" || airportGroupOf(it.from) == from) && it.point() != null }
+    val shown = repo.visible(feed, tier, excluded, from).filter { it.point() != null }
     // One pin per destination: the cheapest fare there.
     val pins = shown.groupBy { it.to }.values.map { list -> list.minBy { it.price } }
     val chosen = pins.firstOrNull { it.id == selected }
@@ -126,6 +125,8 @@ fun MapScreen(open: (String) -> Unit) {
     }
 
     val pinKey = pins.joinToString { it.id }
+    // New filters or new deals: clear the open card and zoom to the new set of pins.
+    LaunchedEffect(pinKey) { if (pins.none { it.id == selected }) selected = null }
     LaunchedEffect(pinKey, fitTick) { fitAll(mapView, pins) }
 
     Box(Modifier.fillMaxSize()) {
@@ -143,17 +144,7 @@ fun MapScreen(open: (String) -> Unit) {
                 "Under £$tier · ${pins.size} destination${if (pins.size == 1) "" else "s"} · tap a price to see the deal",
                 Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val opts = listOf("ALL" to "All airports") + AIRPORTS.map { it.code to it.name }
-                items(opts) { (code, label) ->
-                    FilterChip(
-                        selected = from == code,
-                        onClick = { from = code; selected = null },
-                        label = { Text(label) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Ink, selectedLabelColor = Color.White),
-                    )
-                }
-            }
+            FilterBar(includeTier = true)
         }
 
         SmallFloatingActionButton(

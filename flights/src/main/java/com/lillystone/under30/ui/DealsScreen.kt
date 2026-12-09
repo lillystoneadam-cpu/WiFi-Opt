@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,15 +68,13 @@ fun DealsScreen(open: (String) -> Unit) {
     val loading by repo.loading.collectAsState()
     val error by repo.error.collectAsState()
 
-    var from by remember { mutableStateOf(prefs.filterFrom) }
-    var sort by remember { mutableStateOf(prefs.sort) }
+    val from by repo.from.collectAsState()
+    val sort by repo.sort.collectAsState()
     val tier by repo.tier.collectAsState()
     val excluded by repo.excluded.collectAsState()
-    var max by remember(tier) { mutableFloatStateOf(tier.toFloat()) }
+    val max by repo.max.collectAsState()
 
-    val live = feed?.deals.orEmpty().filter { FeedParser.isLive(it, tier, excluded) }
-    val shown = live
-        .filter { (from == "ALL" || airportGroupOf(it.from) == from) && it.price <= minOf(max, tier.toFloat()) }
+    val shown = repo.visible(feed, tier, excluded, from, max)
         .let { list ->
             when (sort) {
                 "date" -> list.sortedWith(compareBy<Deal> { it.date ?: LocalDate.MAX }.thenBy { it.price })
@@ -96,13 +95,18 @@ fun DealsScreen(open: (String) -> Unit) {
                     if (loading) {
                         CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Ink, strokeWidth = 3.dp)
                     } else {
-                        IconButton(onClick = { scope.launch { repo.refresh() } }) { Icon(Icons.Filled.Refresh, "Refresh", tint = Ink) }
+                        IconButton(onClick = {
+                            scope.launch {
+                                val f = repo.refresh()
+                                Toast.makeText(ctx, if (f != null) "Up to date · ${f.deals.size} fares in the feed" else "Offline · showing saved deals", Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Icon(Icons.Filled.Refresh, "Refresh", tint = Ink) }
                     }
                 }
                 Text("One way · next 10 months · ${hiddenLabel()}", color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.padding(top = 16.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                    Stat(live.size.toString(), "deals live")
-                    Stat(live.minOfOrNull { it.price }?.let { money(it) } ?: "–", "cheapest")
+                    Stat(shown.size.toString(), if (shown.size == 1) "deal" else "deals")
+                    Stat(shown.minOfOrNull { it.price }?.let { money(it) } ?: "–", "cheapest")
                     Stat(feed?.updated?.let { shortDate(it).substringAfter(' ') } ?: "–", "updated")
                 }
             }
@@ -113,25 +117,12 @@ fun DealsScreen(open: (String) -> Unit) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item {
-            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                val opts = listOf("ALL" to "All airports") + AIRPORTS.map { it.code to it.name }
-                item { CountriesChip() }
-                items(opts) { (code, label) ->
-                    FilterChip(
-                        selected = from == code,
-                        onClick = { from = code; prefs.filterFrom = code },
-                        label = { Text(label) },
-                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Ink, selectedLabelColor = Color.White),
-                    )
-                }
-            }
-        }
+        item { FilterBar(includeTier = false) }
         item {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Max ${money(max.toDouble())}", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelLarge)
                 Slider(
-                    value = max.coerceAtMost(tier.toFloat()), onValueChange = { max = it.toInt().toFloat() },
+                    value = max.coerceAtMost(tier).toFloat(), onValueChange = { repo.setMax(it.toInt()) },
                     valueRange = 10f..tier.toFloat(), steps = tier - 11,
                     modifier = Modifier.weight(1f),
                     colors = SliderDefaults.colors(thumbColor = Stamp, activeTrackColor = Stamp),
@@ -139,7 +130,7 @@ fun DealsScreen(open: (String) -> Unit) {
             }
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("price" to "Cheapest", "date" to "Soonest", "new" to "Newest").forEach { (k, l) ->
-                    FilterChip(selected = sort == k, onClick = { sort = k; prefs.sort = k }, label = { Text(l) })
+                    FilterChip(selected = sort == k, onClick = { repo.setSort(k) }, label = { Text(l) })
                 }
             }
         }
@@ -149,7 +140,7 @@ fun DealsScreen(open: (String) -> Unit) {
         if (shown.isEmpty()) {
             item {
                 Text(
-                    if (live.isEmpty()) "No deals under £$tier yet. Try a higher price, or show more countries." else "Nothing matches. Try another airport or a higher price.",
+                    "No deals under £${minOf(max, tier)} for this choice yet. Try a higher price, another airport or more countries.",
                     Modifier.fillMaxWidth().padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

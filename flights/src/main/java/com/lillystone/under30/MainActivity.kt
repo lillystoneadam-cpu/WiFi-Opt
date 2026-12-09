@@ -116,7 +116,15 @@ private fun AppRoot(pendingDeal: String?, consumed: () -> Unit) {
     val ctx = LocalContext.current
     val repo = Repo.get(ctx)
 
-    LaunchedEffect(Unit) { repo.refresh() }
+    // Fetch fresh deals every time the app is opened or brought back to the front.
+    val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) repo.autoRefresh(0)
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
     LaunchedEffect(pendingDeal) {
         if (pendingDeal != null) {
             nav.navigate("deal/${Uri.encode(pendingDeal)}")

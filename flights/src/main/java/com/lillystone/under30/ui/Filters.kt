@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -30,8 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.lillystone.under30.data.AIRPORTS
 import com.lillystone.under30.data.FeedParser
 import com.lillystone.under30.data.Repo
 
@@ -127,6 +132,42 @@ fun CountrySheet(onDismiss: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The shared filter row used on Deals, Calendar and Map: price band (optional), countries and airport.
+ * Every choice is stored once in [Repo], so all three tabs change together and a fresh list is fetched.
+ */
+@Composable
+fun FilterBar(includeTier: Boolean) {
+    val repo = Repo.get(LocalContext.current)
+    val from by repo.from.collectAsState()
+    val tier by repo.tier.collectAsState()
+    LazyRow(
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (includeTier) {
+            items(FeedParser.TIERS) { t ->
+                FilterChip(
+                    selected = tier == t,
+                    onClick = { repo.setTier(t) },
+                    label = { Text("Under £$t") },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Runway, selectedLabelColor = Ink),
+                )
+            }
+        }
+        item { CountriesChip() }
+        val opts = listOf("ALL" to "All airports") + AIRPORTS.map { it.code to it.name }
+        items(opts) { (code, label) ->
+            FilterChip(
+                selected = from == code,
+                onClick = { repo.setFrom(code) },
+                label = { Text(label) },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Ink, selectedLabelColor = Color.White),
+            )
         }
     }
 }
