@@ -62,7 +62,11 @@ object Places {
         "ESU" to (31.513 to -9.770), "NDR" to (35.168 to -2.933), "OUD" to (34.682 to -1.908),
     )
 
-    fun of(code: String): Pair<Double, Double>? = coords[code.uppercase()]
+    fun of(code: String): Pair<Double, Double>? =
+        coords[code.uppercase()] ?: World.airport(code)?.let { it.lat to it.lon }
+
+    /** Readable name for any airport code, e.g. "Kraków". */
+    fun cityOf(code: String): String = World.airport(code)?.city ?: code.uppercase()
 }
 
 /** Where a deal goes on the map: its own position if the feed gives one, otherwise the table. */

@@ -30,6 +30,8 @@ data class Wiki(val extract: String, val image: String?, val pageUrl: String?)
 class Repo private constructor(private val ctx: Context) {
     private val cacheFile = File(ctx.filesDir, "deals.json")
     private val prefs = Prefs(ctx)
+
+    init { World.init(ctx) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val fetchLock = Mutex()
     private var autoJob: Job? = null

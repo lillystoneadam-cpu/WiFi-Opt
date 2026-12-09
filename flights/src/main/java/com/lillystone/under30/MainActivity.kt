@@ -19,7 +19,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.TravelExplore
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -51,13 +51,14 @@ import com.lillystone.under30.ui.CalendarScreen
 import com.lillystone.under30.ui.MapScreen
 import com.lillystone.under30.ui.DealScreen
 import com.lillystone.under30.ui.DealsScreen
-import com.lillystone.under30.ui.ExploreScreen
+import com.lillystone.under30.ui.SearchScreen
 import com.lillystone.under30.ui.Under30Theme
 import okhttp3.OkHttpClient
 
 class Under30App : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
+        com.lillystone.under30.data.World.init(this)
         DealWorker.createChannel(this)
         DealWorker.schedule(this)
     }
@@ -81,7 +82,7 @@ private val tabs = listOf(
     Tab("deals", "Deals", Icons.Filled.FlightTakeoff),
     Tab("calendar", "Calendar", Icons.Filled.CalendarMonth),
     Tab("map", "Map", Icons.Filled.Map),
-    Tab("explore", "Explore", Icons.Filled.TravelExplore),
+    Tab("explore", "Search", Icons.Filled.Search),
     Tab("alerts", "Alerts", Icons.Filled.NotificationsActive),
 )
 
@@ -168,7 +169,7 @@ private fun AppRoot(pendingDeal: String?, consumed: () -> Unit) {
             composable("deals") { DealsScreen(open = { nav.navigate("deal/${Uri.encode(it)}") }) }
             composable("calendar") { CalendarScreen(open = { nav.navigate("deal/${Uri.encode(it)}") }) }
             composable("map") { MapScreen(open = { nav.navigate("deal/${Uri.encode(it)}") }) }
-            composable("explore") { ExploreScreen() }
+            composable("explore") { SearchScreen() }
             composable("alerts") { AlertsScreen() }
             composable("deal/{id}") { e ->
                 DealScreen(id = e.arguments?.getString("id").orEmpty(), back = { nav.popBackStack() })

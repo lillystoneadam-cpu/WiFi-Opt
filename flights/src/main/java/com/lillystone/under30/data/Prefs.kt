@@ -41,6 +41,21 @@ class Prefs(ctx: Context) {
         get() = sp.getStringSet("excluded", null)?.toSet() ?: FeedParser.DEFAULT_EXCLUDED
         set(v) = sp.edit().putStringSet("excluded", v).apply()
 
+    /** Search tab: "from" airport code, "to" (blank = everywhere, "cc:XX" = a country, or an airport code), month "yyyy-MM" or blank. */
+    var searchFrom: String
+        get() = sp.getString("searchFrom", "BRS") ?: "BRS"
+        set(v) = sp.edit().putString("searchFrom", v).apply()
+    var searchTo: String
+        get() = sp.getString("searchTo", "") ?: ""
+        set(v) = sp.edit().putString("searchTo", v).apply()
+    var searchMonth: String
+        get() = sp.getString("searchMonth", "") ?: ""
+        set(v) = sp.edit().putString("searchMonth", v).apply()
+    /** Recent searches, newest first, as "from|to|month" lines. */
+    var recent: List<String>
+        get() = (sp.getString("recent", "") ?: "").split('\n').filter { it.isNotBlank() }
+        set(v) = sp.edit().putString("recent", v.take(8).joinToString("\n")).apply()
+
     var filterFrom: String
         get() = sp.getString("filterFrom", "ALL") ?: "ALL"
         set(v) = sp.edit().putString("filterFrom", v).apply()
