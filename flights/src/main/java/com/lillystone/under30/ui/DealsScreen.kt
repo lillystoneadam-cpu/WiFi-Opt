@@ -69,11 +69,13 @@ fun DealsScreen(open: (String) -> Unit) {
 
     var from by remember { mutableStateOf(prefs.filterFrom) }
     var sort by remember { mutableStateOf(prefs.sort) }
-    var max by remember { mutableFloatStateOf(30f) }
+    val tier by repo.tier.collectAsState()
+    val excluded by repo.excluded.collectAsState()
+    var max by remember(tier) { mutableFloatStateOf(tier.toFloat()) }
 
-    val live = feed?.deals.orEmpty().filter { FeedParser.isLive(it) }
+    val live = feed?.deals.orEmpty().filter { FeedParser.isLive(it, tier, excluded) }
     val shown = live
-        .filter { (from == "ALL" || airportGroupOf(it.from) == from) && it.price <= max }
+        .filter { (from == "ALL" || airportGroupOf(it.from) == from) && it.price <= minOf(max, tier.toFloat()) }
         .let { list ->
             when (sort) {
                 "date" -> list.sortedWith(compareBy<Deal> { it.date ?: LocalDate.MAX }.thenBy { it.price })
@@ -88,8 +90,8 @@ fun DealsScreen(open: (String) -> Unit) {
             Column(Modifier.fillMaxWidth().background(Runway).statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 20.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Departures", color = Ink.copy(alpha = 0.7f), style = MaterialTheme.typography.titleMedium)
-                        Text("Under £30", color = Ink, style = MaterialTheme.typography.displayMedium)
+                        Text("Flights under", color = Ink, style = MaterialTheme.typography.headlineMedium)
+                        TierPicker(tier) { repo.setTier(it) }
                     }
                     if (loading) {
                         CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Ink, strokeWidth = 3.dp)
@@ -97,7 +99,7 @@ fun DealsScreen(open: (String) -> Unit) {
                         IconButton(onClick = { scope.launch { repo.refresh() } }) { Icon(Icons.Filled.Refresh, "Refresh", tint = Ink) }
                     }
                 }
-                Text("One way · UK and France left out · next 10 months", color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
+                Text("One way · next 10 months · ${hiddenLabel()}", color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.padding(top = 16.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     Stat(live.size.toString(), "deals live")
                     Stat(live.minOfOrNull { it.price }?.let { money(it) } ?: "–", "cheapest")
@@ -114,6 +116,7 @@ fun DealsScreen(open: (String) -> Unit) {
         item {
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val opts = listOf("ALL" to "All airports") + AIRPORTS.map { it.code to it.name }
+                item { CountriesChip() }
                 items(opts) { (code, label) ->
                     FilterChip(
                         selected = from == code,
@@ -128,7 +131,8 @@ fun DealsScreen(open: (String) -> Unit) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Max ${money(max.toDouble())}", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelLarge)
                 Slider(
-                    value = max, onValueChange = { max = it.toInt().toFloat() }, valueRange = 10f..30f, steps = 19,
+                    value = max.coerceAtMost(tier.toFloat()), onValueChange = { max = it.toInt().toFloat() },
+                    valueRange = 10f..tier.toFloat(), steps = tier - 11,
                     modifier = Modifier.weight(1f),
                     colors = SliderDefaults.colors(thumbColor = Stamp, activeTrackColor = Stamp),
                 )
@@ -145,7 +149,7 @@ fun DealsScreen(open: (String) -> Unit) {
         if (shown.isEmpty()) {
             item {
                 Text(
-                    if (live.isEmpty()) "No deals on the board yet. New fares appear here after the daily scan." else "Nothing matches. Try another airport or a higher price.",
+                    if (live.isEmpty()) "No deals under £$tier yet. Try a higher price, or show more countries." else "Nothing matches. Try another airport or a higher price.",
                     Modifier.fillMaxWidth().padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -212,6 +216,23 @@ fun DealRow(d: Deal, onClick: () -> Unit) {
                 Text(d.airline, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             PricePill(d.price)
+        }
+    }
+}
+
+/** Big £30 / £40 / £50 switch in the header; the chosen band is drawn large. */
+@Composable
+private fun TierPicker(tier: Int, pick: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FeedParser.TIERS.forEach { t ->
+            val on = t == tier
+            Text(
+                "£$t",
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { pick(t) }
+                    .background(if (on) Ink else Color.Transparent).padding(horizontal = 10.dp, vertical = 2.dp),
+                color = if (on) Runway else Ink.copy(alpha = 0.55f),
+                style = if (on) MaterialTheme.typography.displayMedium else MaterialTheme.typography.headlineMedium,
+            )
         }
     }
 }

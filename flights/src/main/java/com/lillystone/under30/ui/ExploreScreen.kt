@@ -60,7 +60,7 @@ fun ExploreScreen() {
             }
         }
         item {
-            SectionTitle("Tips for £30 fares", Modifier.padding(horizontal = 20.dp))
+            SectionTitle("Tips for cheap fares", Modifier.padding(horizontal = 20.dp))
             Column(Modifier.padding(horizontal = 20.dp)) {
                 listOf(
                     "Midweek flights (Tuesday to Thursday) are usually the cheapest.",

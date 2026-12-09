@@ -56,10 +56,13 @@ private val dayFmt = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.UK)
 @Composable
 fun CalendarScreen(open: (String) -> Unit) {
     val ctx = LocalContext.current
-    val feed by Repo.get(ctx).feed.collectAsState()
+    val repo = Repo.get(ctx)
+    val feed by repo.feed.collectAsState()
+    val tier by repo.tier.collectAsState()
+    val excluded by repo.excluded.collectAsState()
     val cs = MaterialTheme.colorScheme
     val today = LocalDate.now()
-    val live = feed?.deals.orEmpty().filter { FeedParser.isLive(it) }
+    val live = feed?.deals.orEmpty().filter { FeedParser.isLive(it, tier, excluded) }
     val dated = live.filter { it.date != null }
     val flexible = live.filter { it.date == null }.sortedBy { it.price }
     val byDay: Map<LocalDate, List<Deal>> = dated.groupBy { it.date!! }
@@ -74,7 +77,7 @@ fun CalendarScreen(open: (String) -> Unit) {
             Column(Modifier.fillMaxWidth().background(Runway).statusBarsPadding().padding(20.dp)) {
                 Text("Calendar", color = Ink, style = MaterialTheme.typography.displayMedium)
                 Text(
-                    "${dated.size} deal${if (dated.size == 1) "" else "s"} on set dates · ${flexible.size} with flexible dates",
+                    "Under £$tier · ${dated.size} deal${if (dated.size == 1) "" else "s"} on set dates · ${flexible.size} with flexible dates",
                     color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyLarge,
                 )
             }

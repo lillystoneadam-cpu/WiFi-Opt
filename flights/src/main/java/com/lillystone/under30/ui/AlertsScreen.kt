@@ -76,9 +76,11 @@ fun AlertsScreen() {
                     Slider(
                         value = max, onValueChange = { max = it.toInt().toFloat() },
                         onValueChangeFinished = { prefs.alertMax = max.toInt() },
-                        valueRange = 10f..30f, steps = 19, enabled = on,
+                        valueRange = 10f..50f, steps = 39, enabled = on,
                         colors = SliderDefaults.colors(thumbColor = Stamp, activeTrackColor = Stamp),
                     )
+                    HorizontalDivider(Modifier.padding(vertical = 12.dp), color = cs.outlineVariant)
+                    CountriesButton()
                     HorizontalDivider(Modifier.padding(vertical = 12.dp), color = cs.outlineVariant)
                     Text("Flying from", style = MaterialTheme.typography.titleMedium)
                     AIRPORTS.forEach { a ->
@@ -116,7 +118,7 @@ fun AlertsScreen() {
                 )
                 SectionTitle("How it works")
                 Text(
-                    "Every morning a scan looks at Skyscanner, Google Flights, Kayak, momondo and airline sale pages for one-way fares of £30 or less from Bristol, Birmingham and London, leaving out the UK and France. The app picks up the new list and alerts you about fares you haven't seen. Destination photos and guides come from Wikipedia.",
+                    "Every morning a scan looks at Skyscanner, Google Flights, Kayak, momondo and airline sale pages for one-way fares of £50 or less from Bristol, Birmingham and London. The app picks up the new list and alerts you about fares under your limit that you haven't seen, leaving out any countries you've hidden. Destination photos and guides come from Wikipedia.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }

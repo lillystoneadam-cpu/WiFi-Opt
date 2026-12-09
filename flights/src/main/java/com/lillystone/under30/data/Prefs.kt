@@ -31,6 +31,16 @@ class Prefs(ctx: Context) {
         get() = sp.getLong("lastCheck", 0L)
         set(v) = sp.edit().putLong("lastCheck", v).apply()
 
+    /** Price band shown across the app: 30, 40 or 50. */
+    var tier: Int
+        get() = sp.getInt("tier", 30)
+        set(v) = sp.edit().putInt("tier", v).apply()
+
+    /** Country codes (ISO-2) the user has hidden. UK and France are hidden to start with. */
+    var excluded: Set<String>
+        get() = sp.getStringSet("excluded", null)?.toSet() ?: FeedParser.DEFAULT_EXCLUDED
+        set(v) = sp.edit().putStringSet("excluded", v).apply()
+
     var filterFrom: String
         get() = sp.getString("filterFrom", "ALL") ?: "ALL"
         set(v) = sp.edit().putString("filterFrom", v).apply()

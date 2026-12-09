@@ -77,13 +77,16 @@ import java.io.File
 @Composable
 fun MapScreen(open: (String) -> Unit) {
     val ctx = LocalContext.current
-    val feed by Repo.get(ctx).feed.collectAsState()
+    val repo = Repo.get(ctx)
+    val feed by repo.feed.collectAsState()
+    val tier by repo.tier.collectAsState()
+    val excluded by repo.excluded.collectAsState()
     var from by remember { mutableStateOf("ALL") }
     var selected by remember { mutableStateOf<String?>(null) }
     var fitTick by remember { mutableIntStateOf(0) }
 
     val shown = feed?.deals.orEmpty()
-        .filter { FeedParser.isLive(it) && (from == "ALL" || airportGroupOf(it.from) == from) && it.point() != null }
+        .filter { FeedParser.isLive(it, tier, excluded) && (from == "ALL" || airportGroupOf(it.from) == from) && it.point() != null }
     // One pin per destination: the cheapest fare there.
     val pins = shown.groupBy { it.to }.values.map { list -> list.minBy { it.price } }
     val chosen = pins.firstOrNull { it.id == selected }
@@ -137,7 +140,7 @@ fun MapScreen(open: (String) -> Unit) {
         ) {
             Text("Where they go", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.headlineMedium)
             Text(
-                "${pins.size} destination${if (pins.size == 1) "" else "s"} · tap a price to see the deal",
+                "Under £$tier · ${pins.size} destination${if (pins.size == 1) "" else "s"} · tap a price to see the deal",
                 Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

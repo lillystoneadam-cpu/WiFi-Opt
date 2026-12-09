@@ -24,6 +24,14 @@ class Repo private constructor(private val ctx: Context) {
     private val _error = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = _error
     private val wikiCache = ConcurrentHashMap<String, Wiki>()
+    private val prefs = Prefs(ctx)
+    private val _tier = MutableStateFlow(prefs.tier)
+    val tier: StateFlow<Int> = _tier
+    private val _excluded = MutableStateFlow(prefs.excluded)
+    val excluded: StateFlow<Set<String>> = _excluded
+
+    fun setTier(t: Int) { _tier.value = t; prefs.tier = t }
+    fun setExcluded(s: Set<String>) { _excluded.value = s; prefs.excluded = s }
 
     init {
         loadLocal()

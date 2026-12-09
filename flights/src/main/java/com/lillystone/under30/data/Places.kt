@@ -48,6 +48,15 @@ object Places {
         "CFU" to (39.624 to 19.922), "KGS" to (36.893 to 27.288), "ZTH" to (37.781 to 20.896), "JTR" to (36.417 to 25.432), "JMK" to (37.446 to 25.328),
         "LCA" to (34.917 to 33.630), "PFO" to (34.776 to 32.424), "AYT" to (36.897 to 30.713), "DLM" to (36.750 to 28.790), "BJV" to (37.034 to 27.430),
         "ADB" to (38.423 to 27.143), "IST" to (41.008 to 28.978), "SAW" to (41.008 to 28.978),
+        // UK and Channel Islands, France (hidden by default, but can be switched on)
+        "BHD" to (54.597 to -5.930), "BFS" to (54.597 to -5.930), "GLA" to (55.864 to -4.252), "EDI" to (55.953 to -3.188),
+        "INV" to (57.478 to -4.224), "ABZ" to (57.150 to -2.094), "NCL" to (54.978 to -1.618), "MAN" to (53.481 to -2.243),
+        "JER" to (49.186 to -2.110), "GCI" to (49.455 to -2.536), "IOM" to (54.150 to -4.482), "NQY" to (50.415 to -5.073),
+        "CDG" to (48.857 to 2.352), "ORY" to (48.857 to 2.352), "BVA" to (48.857 to 2.352), "NCE" to (43.710 to 7.262),
+        "BOD" to (44.838 to -0.579), "LYS" to (45.764 to 4.836), "MRS" to (43.297 to 5.370), "TLS" to (43.605 to 1.444),
+        "NTE" to (47.218 to -1.554), "BIQ" to (43.483 to -1.559), "GNB" to (45.188 to 5.724), "CMF" to (45.564 to 5.918),
+        "LRH" to (46.160 to -1.151), "BES" to (48.390 to -4.486), "FNI" to (43.837 to 4.360), "MPL" to (43.611 to 3.877),
+        "PGF" to (42.699 to 2.895), "CCF" to (43.213 to 2.349), "BZR" to (43.344 to 3.216), "AJA" to (41.919 to 8.738), "BIA" to (42.697 to 9.450),
         // North Africa
         "RAK" to (31.629 to -7.981), "AGA" to (30.428 to -9.598), "FEZ" to (34.033 to -5.000), "TNG" to (35.759 to -5.834), "RBA" to (34.020 to -6.841),
         "ESU" to (31.513 to -9.770), "NDR" to (35.168 to -2.933), "OUD" to (34.682 to -1.908),

@@ -47,8 +47,10 @@ fun airportGroupOf(code: String): String =
     AIRPORTS.firstOrNull { code.uppercase() in it.codes }?.code ?: code.uppercase()
 
 object FeedParser {
-    private val banned = setOf("GB", "UK", "FR")
-    const val MAX_PRICE = 30.0
+    /** The scan collects fares up to this price; the app shows £30, £40 or £50 and under. */
+    const val MAX_PRICE = 50.0
+    val TIERS = listOf(30, 40, 50)
+    val DEFAULT_EXCLUDED = setOf("GB", "FR")
 
     fun parse(text: String): Feed {
         val root = JSONObject(text)
@@ -76,7 +78,7 @@ object FeedParser {
             to = to.uppercase(),
             city = city,
             country = o.optString("country"),
-            cc = o.optString("cc").uppercase(),
+            cc = o.optString("cc").uppercase().let { if (it == "UK") "GB" else it },
             price = o.optDouble("price", 0.0),
             airline = o.optString("airline").ifBlank { "Various airlines" },
             date = date(dateStr),
@@ -98,10 +100,10 @@ object FeedParser {
         )
     }
 
-    /** A deal worth showing today: under £30, not in the UK or France, dated within the next 10 months. */
-    fun isLive(d: Deal, today: LocalDate = LocalDate.now()): Boolean {
-        if (d.expired || d.cc in banned) return false
-        if (d.price <= 0.0 || d.price > MAX_PRICE) return false
+    /** A deal worth showing today: at or under [max], not in a hidden country, dated within the next 10 months. */
+    fun isLive(d: Deal, max: Int = 50, excluded: Set<String> = emptySet(), today: LocalDate = LocalDate.now()): Boolean {
+        if (d.expired || d.cc in excluded) return false
+        if (d.price <= 0.0 || d.price > max) return false
         val date = d.date ?: return true
         return !date.isBefore(today) && !date.isAfter(today.plusMonths(10))
     }
