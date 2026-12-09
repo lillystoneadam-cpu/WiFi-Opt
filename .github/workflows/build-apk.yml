@@ -2,6 +2,8 @@ name: Build APK
 
 on:
   push:
+    paths-ignore:
+      - 'flights/data/**'
   workflow_dispatch:
 
 permissions:
@@ -19,7 +21,12 @@ jobs:
           cache: gradle
       # GitHub's Ubuntu runners already include the Android SDK (ANDROID_HOME).
       - name: Unit tests and debug APK
-        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon
+        shell: bash
+        run: ./gradlew testDebugUnitTest assembleDebug --no-daemon 2>&1 | tee build.log
+      - name: Show build errors as annotations
+        if: failure()
+        shell: bash
+        run: grep -E "^e: |error:|What went wrong" -A2 build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
       - uses: actions/upload-artifact@v4
         with:
           name: WifiOpt-debug-apk
@@ -49,4 +56,19 @@ jobs:
           gh release create west-hockey-latest WestHockey.apk \
             --title "West Hockey (latest build)" \
             --notes "Debug build from commit ${GITHUB_SHA::7}. Download WestHockey.apk on your phone and open it to install." \
+            --target "$GITHUB_SHA" --latest=false
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Under30-debug-apk
+          path: flights/build/outputs/apk/debug/flights-debug.apk
+      - name: Publish Under 30 Flights APK as the "under30-latest" release
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/under30-flights'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp flights/build/outputs/apk/debug/flights-debug.apk Under30Flights.apk
+          gh release delete under30-latest --yes --cleanup-tag || true
+          gh release create under30-latest Under30Flights.apk \
+            --title "Under 30 Flights (latest build)" \
+            --notes "Debug build from commit ${GITHUB_SHA::7}. Download Under30Flights.apk on your phone and open it to install." \
             --target "$GITHUB_SHA" --latest=false
