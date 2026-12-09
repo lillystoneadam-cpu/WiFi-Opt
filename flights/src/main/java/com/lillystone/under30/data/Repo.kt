@@ -58,6 +58,8 @@ class Repo private constructor(private val ctx: Context) {
     val excluded: StateFlow<Set<String>> = _excluded
     private val _from = MutableStateFlow(prefs.filterFrom)
     val from: StateFlow<String> = _from
+    private val _to = MutableStateFlow(prefs.filterTo)
+    val to: StateFlow<String> = _to
     private val _sort = MutableStateFlow(prefs.sort)
     val sort: StateFlow<String> = _sort
     private val _max = MutableStateFlow(prefs.tier)
@@ -74,13 +76,18 @@ class Repo private constructor(private val ctx: Context) {
         _from.value = f; prefs.filterFrom = f
         autoRefresh()
     }
+    fun setTo(t: String) {
+        if (t == _to.value) return
+        _to.value = t; prefs.filterTo = t
+        autoRefresh()
+    }
     fun setSort(s: String) { _sort.value = s; prefs.sort = s }
     fun setMax(m: Int) { _max.value = m.coerceIn(10, _tier.value) }
 
     /** Deals that pass every current filter. */
-    fun visible(feed: Feed?, tier: Int, excluded: Set<String>, from: String, max: Int = tier): List<Deal> =
+    fun visible(feed: Feed?, tier: Int, excluded: Set<String>, from: String, to: String, max: Int = tier): List<Deal> =
         feed?.deals.orEmpty().filter {
-            FeedParser.isLive(it, minOf(tier, max), excluded) && (from == "ALL" || airportGroupOf(it.from) == from)
+            FeedParser.isLive(it, minOf(tier, max), excluded) && Match.from(it.from, from) && Match.to(it, to)
         }
 
     /** Fetches fresh deals shortly after a choice changes (several quick taps make one request). */

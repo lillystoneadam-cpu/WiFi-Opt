@@ -26,7 +26,7 @@ import com.lillystone.under30.data.Deal
 import com.lillystone.under30.data.FeedParser
 import com.lillystone.under30.data.Prefs
 import com.lillystone.under30.data.Repo
-import com.lillystone.under30.data.airportGroupOf
+import com.lillystone.under30.data.Match
 import com.lillystone.under30.ui.money
 import com.lillystone.under30.ui.shortDate
 import java.util.concurrent.TimeUnit
@@ -50,7 +50,9 @@ class DealWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val fresh = live.filter { it.id !in seen }
         prefs.seenIds = seen + fresh.map { it.id }
         if (!prefs.alertsOn) return Result.success()
-        val wanted = fresh.filter { it.price <= prefs.alertMax && airportGroupOf(it.from) in prefs.airports }
+        val wanted = fresh.filter { d ->
+            d.price <= prefs.alertMax && prefs.airports.any { Match.from(d.from, it) } && Match.to(d, prefs.filterTo)
+        }
             .sortedBy { it.price }
         if (wanted.isNotEmpty()) post(applicationContext, wanted)
         return Result.success()

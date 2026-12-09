@@ -5,7 +5,7 @@ import org.json.JSONArray
 import java.text.Normalizer
 
 data class AirportInfo(val code: String, val city: String, val cc: String, val lat: Double, val lon: Double)
-data class CountryInfo(val cc: String, val name: String)
+data class CountryInfo(val cc: String, val name: String, val region: String = "")
 
 /** A search result: an airport or a whole country. */
 sealed class PlaceHit {
@@ -20,6 +20,13 @@ object World {
     var countries: List<CountryInfo> = emptyList(); private set
     private var byCode: Map<String, AirportInfo> = emptyMap()
     private var names: Map<String, String> = emptyMap()
+    private var regions: Map<String, String> = emptyMap()
+
+    /** World regions, in the order shown in the app. */
+    val REGIONS = listOf("Europe", "Africa", "Middle East", "Asia", "North America", "Caribbean & Central America", "South America", "Oceania")
+    fun region(cc: String): String = regions[cc.uppercase()] ?: ""
+    /** Every airport in the UK, Channel Islands and Isle of Man. */
+    fun ukAirports(): List<AirportInfo> = airports.filter { it.cc in Match.UK_CC }
 
     fun init(ctx: Context) {
         if (loaded) return
@@ -32,9 +39,10 @@ object World {
                     AirportInfo(o.getString("code"), o.getString("city"), o.getString("cc"), o.getDouble("lat"), o.getDouble("lon"))
                 }
                 val c = JSONArray(ctx.assets.open("countries.json").bufferedReader().use { it.readText() })
-                countries = (0 until c.length()).map { i -> c.getJSONObject(i).let { CountryInfo(it.getString("cc"), it.getString("name")) } }
+                countries = (0 until c.length()).map { i -> c.getJSONObject(i).let { CountryInfo(it.getString("cc"), it.getString("name"), it.optString("region")) } }
                 byCode = airports.associateBy { it.code }
                 names = countries.associate { it.cc to it.name }
+                regions = countries.associate { it.cc to it.region }
             }
             loaded = true
         }

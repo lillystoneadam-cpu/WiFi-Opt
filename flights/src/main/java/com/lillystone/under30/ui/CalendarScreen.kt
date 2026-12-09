@@ -62,9 +62,10 @@ fun CalendarScreen(open: (String) -> Unit) {
     val tier by repo.tier.collectAsState()
     val excluded by repo.excluded.collectAsState()
     val from by repo.from.collectAsState()
+    val to by repo.to.collectAsState()
     val cs = MaterialTheme.colorScheme
     val today = LocalDate.now()
-    val live = repo.visible(feed, tier, excluded, from)
+    val live = repo.visible(feed, tier, excluded, from, to)
     val dated = live.filter { it.date != null }
     val flexible = live.filter { it.date == null }.sortedBy { it.price }
     val byDay: Map<LocalDate, List<Deal>> = dated.groupBy { it.date!! }
@@ -75,7 +76,7 @@ fun CalendarScreen(open: (String) -> Unit) {
     var selected by remember { mutableStateOf<LocalDate?>(null) }
 
     // When a filter changes, clear the picked day and move to a month that has deals if this one is now empty.
-    val filterKey = "$tier|$from|${excluded.sorted()}|${feed?.updated}|${feed?.deals?.size}"
+    val filterKey = "$tier|$from|$to|${excluded.sorted()}|${feed?.updated}|${feed?.deals?.size}"
     LaunchedEffect(filterKey) {
         selected = null
         if (dated.none { YearMonth.from(it.date!!) == month }) {

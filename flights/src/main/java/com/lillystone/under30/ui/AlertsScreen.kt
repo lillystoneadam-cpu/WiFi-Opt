@@ -83,16 +83,15 @@ fun AlertsScreen() {
                     CountriesButton()
                     HorizontalDivider(Modifier.padding(vertical = 12.dp), color = cs.outlineVariant)
                     Text("Flying from", style = MaterialTheme.typography.titleMedium)
-                    AIRPORTS.forEach { a ->
-                        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(a.name, style = MaterialTheme.typography.bodyLarge)
-                                Text(a.codes.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
-                            }
+                    Text("Alerts also follow the To choice on the Deals tab (now: ${com.lillystone.under30.data.Match.toLabel(prefs.filterTo)}).",
+                        style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+                    listOf("UK", "LON", "BRS", "BHX", "MAN", "EDI", "GLA", "LPL", "NCL", "LBA", "EMA", "BFS", "CWL").forEach { code ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(com.lillystone.under30.data.Match.fromLabel(code), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                             Switch(
-                                checked = a.code in airports, enabled = on,
+                                checked = code in airports, enabled = on,
                                 onCheckedChange = { c ->
-                                    val next = if (c) airports + a.code else airports - a.code
+                                    val next = if (c) airports + code else airports - code
                                     airports = next; prefs.airports = next
                                 },
                                 colors = SwitchDefaults.colors(checkedTrackColor = Ink, checkedThumbColor = Runway),
@@ -118,7 +117,7 @@ fun AlertsScreen() {
                 )
                 SectionTitle("How it works")
                 Text(
-                    "Every morning a scan looks at Skyscanner, Google Flights, Kayak, momondo and airline sale pages for one-way fares of £100 or less from Bristol, Birmingham and London. The app picks up the new list and alerts you about fares under your limit that you haven't seen, leaving out any countries you've hidden. Destination photos and guides come from Wikipedia.",
+                    "Every morning a scan looks at Skyscanner, Google Flights, Kayak, momondo and airline sale pages for one-way fares of £100 or less from every UK airport to anywhere in the world. The app picks up the new list and alerts you about fares under your limit that you haven't seen, leaving out any countries you've hidden. Destination photos and guides come from Wikipedia.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }

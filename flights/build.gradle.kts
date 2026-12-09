@@ -12,8 +12,8 @@ android {
         applicationId = "com.lillystone.under30"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.4.0"
+        versionCode = 6
+        versionName = "1.5.0"
     }
 
     // One fixed key for every build, so a new version installs over the old one and keeps its settings.

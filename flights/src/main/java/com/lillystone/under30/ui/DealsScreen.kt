@@ -55,6 +55,7 @@ import com.lillystone.under30.data.Deal
 import com.lillystone.under30.data.FeedParser
 import com.lillystone.under30.data.Prefs
 import com.lillystone.under30.data.Repo
+import com.lillystone.under30.data.Match
 import com.lillystone.under30.data.airportGroupOf
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -75,8 +76,9 @@ fun DealsScreen(open: (String) -> Unit) {
     val tier by repo.tier.collectAsState()
     val excluded by repo.excluded.collectAsState()
     val max by repo.max.collectAsState()
+    val to by repo.to.collectAsState()
 
-    val shown = repo.visible(feed, tier, excluded, from, max)
+    val shown = repo.visible(feed, tier, excluded, from, to, max)
         .let { list ->
             when (sort) {
                 "date" -> list.sortedWith(compareBy<Deal> { it.date ?: LocalDate.MAX }.thenBy { it.price })
@@ -105,7 +107,7 @@ fun DealsScreen(open: (String) -> Unit) {
                         }) { Icon(Icons.Filled.Refresh, "Refresh", tint = Ink) }
                     }
                 }
-                Text("One way · next 10 months · ${hiddenLabel()}", color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
+                Text("${Match.fromLabel(from)} → ${Match.toLabel(to)} · one way · ${hiddenLabel()}", color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.padding(top = 16.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     Stat(shown.size.toString(), if (shown.size == 1) "deal" else "deals")
                     Stat(shown.minOfOrNull { it.price }?.let { money(it) } ?: "–", "cheapest")

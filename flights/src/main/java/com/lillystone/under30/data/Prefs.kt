@@ -16,7 +16,7 @@ class Prefs(ctx: Context) {
 
     /** Departure groups (BRS, BHX, LON) to alert for. */
     var airports: Set<String>
-        get() = sp.getStringSet("airports", null)?.toSet() ?: AIRPORTS.map { it.code }.toSet()
+        get() = sp.getStringSet("airports", null)?.toSet() ?: setOf("UK")
         set(v) = sp.edit().putStringSet("airports", v).apply()
 
     var seenIds: Set<String>
@@ -57,8 +57,13 @@ class Prefs(ctx: Context) {
         set(v) = sp.edit().putString("recent", v.take(8).joinToString("\n")).apply()
 
     var filterFrom: String
-        get() = sp.getString("filterFrom", "ALL") ?: "ALL"
+        get() = sp.getString("filterFrom", "UK") ?: "UK"
         set(v) = sp.edit().putString("filterFrom", v).apply()
+
+    /** Destination choice: "ALL", "R:Europe" or "C:ES". */
+    var filterTo: String
+        get() = sp.getString("filterTo", "ALL") ?: "ALL"
+        set(v) = sp.edit().putString("filterTo", v).apply()
 
     var sort: String
         get() = sp.getString("sort", "price") ?: "price"

@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FlightTakeoff
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
@@ -40,12 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.lillystone.under30.data.AIRPORTS
 import com.lillystone.under30.data.FeedParser
-import com.lillystone.under30.data.Places
 import com.lillystone.under30.data.Repo
 import com.lillystone.under30.data.World
-import com.lillystone.under30.data.airportGroupOf
+import com.lillystone.under30.data.Match
 
 /** Short label for the country filter, e.g. "UK and France hidden". */
 @Composable
@@ -164,39 +163,153 @@ private fun CountryRow(cc: String, name: String, n: Int, on: Boolean, excluded: 
     }
 }
 
+/** Quick departure choices shown as chips; anything else is picked from the full UK list. */
+private val QUICK_FROM = listOf("UK", "LON", "BRS", "BHX", "MAN", "EDI", "GLA")
+
 /**
- * The shared filter row used on Deals, Calendar and Map: price band (optional), countries and departure airport.
- * Every choice is stored once in [Repo], so all three tabs change together and a fresh list is fetched.
- * Departure chips cover the home airports plus any other airport that has deals in the feed.
+ * The shared filter rows used on Deals, Calendar and Map:
+ * From (any UK airport, London, or any single airport), To (anywhere, a world region or a country),
+ * then the price band (optional) and the country filter. Every choice is stored once in [Repo],
+ * so all tabs change together and a fresh list is fetched straight away.
  */
 @Composable
 fun FilterBar(includeTier: Boolean) {
     val repo = Repo.get(LocalContext.current)
     val from by repo.from.collectAsState()
+    val to by repo.to.collectAsState()
     val tier by repo.tier.collectAsState()
-    val feed by repo.feed.collectAsState()
-    val others = feed?.deals.orEmpty().map { airportGroupOf(it.from) }.distinct()
-        .filter { g -> AIRPORTS.none { it.code == g } }.sorted()
-    val opts = listOf("ALL" to "All airports") + AIRPORTS.map { it.code to it.name } + others.map { it to Places.cityOf(it) }
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    var fromSheet by remember { mutableStateOf(false) }
+    var toSheet by remember { mutableStateOf(false) }
+    val black = FilterChipDefaults.filterChipColors(selectedContainerColor = Ink, selectedLabelColor = Color.White)
+
+    // From
+    LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        item { RowLabel("From") }
+        val chips = if (from in QUICK_FROM) QUICK_FROM else listOf(from) + QUICK_FROM
+        items(chips) { f ->
+            FilterChip(selected = from == f, onClick = { repo.setFrom(f) }, label = { Text(Match.fromLabel(f)) }, colors = black)
+        }
+        item { AssistChip(onClick = { fromSheet = true }, label = { Text("More airports") }, leadingIcon = { Icon(Icons.Filled.FlightTakeoff, null) }) }
+    }
+    // To
+    LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        item { RowLabel("To") }
+        val base = listOf("ALL") + World.REGIONS.map { "R:$it" }
+        val chips = if (to in base) base else listOf(to) + base
+        items(chips) { t ->
+            FilterChip(selected = to == t, onClick = { repo.setTo(t) }, label = { Text(Match.toLabel(t)) }, colors = black)
+        }
+        item { AssistChip(onClick = { toSheet = true }, label = { Text("A country") }, leadingIcon = { Icon(Icons.Filled.Public, null) }) }
+    }
+    // Price band and hidden countries
+    LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        item { CountriesChip() }
         if (includeTier) {
             items(FeedParser.TIERS) { t ->
                 FilterChip(
-                    selected = tier == t,
-                    onClick = { repo.setTier(t) },
-                    label = { Text("Under £$t") },
+                    selected = tier == t, onClick = { repo.setTier(t) }, label = { Text("Under £$t") },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Runway, selectedLabelColor = Ink),
                 )
             }
         }
-        item { CountriesChip() }
-        items(opts) { (code, label) ->
-            FilterChip(
-                selected = from == code,
-                onClick = { repo.setFrom(code) },
-                label = { Text(label) },
-                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Ink, selectedLabelColor = Color.White),
+    }
+    if (fromSheet) FromSheet(onDismiss = { fromSheet = false }) { repo.setFrom(it); fromSheet = false }
+    if (toSheet) ToSheet(onDismiss = { toSheet = false }) { repo.setTo(it); toSheet = false }
+}
+
+@Composable
+private fun RowLabel(text: String) {
+    Text(text, Modifier.padding(end = 2.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Every UK airport, plus "any airport" and any other departure airport that appears in the deals. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FromSheet(onDismiss: () -> Unit, pick: (String) -> Unit) {
+    val repo = Repo.get(LocalContext.current)
+    val feed by repo.feed.collectAsState()
+    var q by remember { mutableStateOf("") }
+    val counts = feed?.deals.orEmpty().filter { FeedParser.isLive(it) }.groupingBy { it.from }.eachCount()
+    val uk = World.ukAirports().sortedBy { it.city }
+    val abroad = counts.keys.filter { !Match.isUk(it) }.mapNotNull { World.airport(it) }
+    val needle = q.trim().lowercase()
+    fun ok(code: String, city: String) = needle.isEmpty() || city.lowercase().contains(needle) || code.lowercase() == needle
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+            Text("Flying from", style = MaterialTheme.typography.headlineSmall)
+            OutlinedTextField(
+                value = q, onValueChange = { q = it }, singleLine = true, placeholder = { Text("Search UK airports") },
+                leadingIcon = { Icon(Icons.Filled.Search, null) }, shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
             )
+            LazyColumn(Modifier.heightIn(max = 520.dp).padding(top = 6.dp)) {
+                if (needle.isEmpty()) {
+                    item { PickLine("Any UK airport", "Every airport in the UK, Channel Islands and Isle of Man") { pick("UK") } }
+                    item { PickLine("London (all airports)", "Heathrow, Gatwick, Stansted, Luton, Southend, City") { pick("LON") } }
+                    item { PickLine("Any airport", "Every departure airport in the deals") { pick("ALL") } }
+                }
+                item { SheetHeader("UK airports") }
+                items(uk.filter { ok(it.code, it.city) }, key = { "u" + it.code }) { a ->
+                    val n = counts[a.code] ?: 0
+                    PickLine("${a.city} (${a.code})", if (n == 0) "No deals right now" else "$n deal${if (n == 1) "" else "s"}") { pick(a.code) }
+                }
+                val other = abroad.filter { ok(it.code, it.city) }
+                if (other.isNotEmpty()) {
+                    item { SheetHeader("Other airports with deals") }
+                    items(other, key = { "o" + it.code }) { a ->
+                        PickLine("${a.city} (${a.code})", World.countryName(a.cc) ?: a.cc) { pick(a.code) }
+                    }
+                }
+            }
         }
+    }
+}
+
+/** Every country in the world as a destination, searchable, with how many deals go there. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ToSheet(onDismiss: () -> Unit, pick: (String) -> Unit) {
+    val repo = Repo.get(LocalContext.current)
+    val feed by repo.feed.collectAsState()
+    var q by remember { mutableStateOf("") }
+    val counts = feed?.deals.orEmpty().filter { FeedParser.isLive(it) }.groupingBy { it.cc }.eachCount()
+    val needle = q.trim().lowercase()
+    val list = World.countries.filter { needle.isEmpty() || it.name.lowercase().contains(needle) || it.cc.equals(needle, true) }
+        .sortedWith(compareByDescending<com.lillystone.under30.data.CountryInfo> { counts[it.cc] ?: 0 }.thenBy { it.name })
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 16.dp)) {
+            Text("Going to", style = MaterialTheme.typography.headlineSmall)
+            OutlinedTextField(
+                value = q, onValueChange = { q = it }, singleLine = true, placeholder = { Text("Search any country") },
+                leadingIcon = { Icon(Icons.Filled.Search, null) }, shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            )
+            LazyColumn(Modifier.heightIn(max = 520.dp).padding(top = 6.dp)) {
+                if (needle.isEmpty()) {
+                    item { PickLine("Anywhere", "Every destination in the world") { pick("ALL") } }
+                    item { SheetHeader("Regions") }
+                    items(World.REGIONS) { r ->
+                        val n = counts.filterKeys { World.region(it) == r }.values.sum()
+                        PickLine(r, if (n == 0) "No deals right now" else "$n deal${if (n == 1) "" else "s"}") { pick("R:$r") }
+                    }
+                    item { SheetHeader("Countries") }
+                }
+                items(list, key = { it.cc }) { c ->
+                    val n = counts[c.cc] ?: 0
+                    PickLine(c.name, (if (n == 0) "No deals right now" else "$n deal${if (n == 1) "" else "s"}") + " · ${c.region}") { pick("C:" + c.cc) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickLine(title: String, sub: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

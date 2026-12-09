@@ -82,10 +82,11 @@ fun MapScreen(open: (String) -> Unit) {
     val tier by repo.tier.collectAsState()
     val excluded by repo.excluded.collectAsState()
     val from by repo.from.collectAsState()
+    val to by repo.to.collectAsState()
     var selected by remember { mutableStateOf<String?>(null) }
     var fitTick by remember { mutableIntStateOf(0) }
 
-    val shown = repo.visible(feed, tier, excluded, from).filter { it.point() != null }
+    val shown = repo.visible(feed, tier, excluded, from, to).filter { it.point() != null }
     // One pin per destination: the cheapest fare there.
     val pins = shown.groupBy { it.to }.values.map { list -> list.minBy { it.price } }
     val chosen = pins.firstOrNull { it.id == selected }
