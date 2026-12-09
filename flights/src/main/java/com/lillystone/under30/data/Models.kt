@@ -47,9 +47,9 @@ fun airportGroupOf(code: String): String =
     AIRPORTS.firstOrNull { code.uppercase() in it.codes }?.code ?: code.uppercase()
 
 object FeedParser {
-    /** The scan collects fares up to this price; the app shows £30, £40 or £50 and under. */
-    const val MAX_PRICE = 50.0
-    val TIERS = listOf(30, 40, 50)
+    /** The scan collects fares up to this price; the app shows bands from £30 to £100. */
+    const val MAX_PRICE = 100.0
+    val TIERS = listOf(30, 40, 50, 60, 70, 80, 90, 100)
     val DEFAULT_EXCLUDED = setOf("GB", "FR")
 
     fun parse(text: String): Feed {
@@ -101,7 +101,7 @@ object FeedParser {
     }
 
     /** A deal worth showing today: at or under [max], not in a hidden country, dated within the next 10 months. */
-    fun isLive(d: Deal, max: Int = 50, excluded: Set<String> = emptySet(), today: LocalDate = LocalDate.now()): Boolean {
+    fun isLive(d: Deal, max: Int = 100, excluded: Set<String> = emptySet(), today: LocalDate = LocalDate.now()): Boolean {
         if (d.expired || d.cc in excluded) return false
         if (d.price <= 0.0 || d.price > max) return false
         val date = d.date ?: return true

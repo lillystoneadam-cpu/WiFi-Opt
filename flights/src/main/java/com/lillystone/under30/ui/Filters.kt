@@ -120,7 +120,7 @@ fun CountrySheet(onDismiss: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(name, style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                if (n == 0) "No deals right now" else "$n deal${if (n == 1) "" else "s"} up to £50",
+                                if (n == 0) "No deals right now" else "$n deal${if (n == 1) "" else "s"} up to £100",
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }

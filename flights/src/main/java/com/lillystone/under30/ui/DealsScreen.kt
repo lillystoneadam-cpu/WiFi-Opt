@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -214,8 +216,10 @@ fun DealRow(d: Deal, onClick: () -> Unit) {
 /** Big £30 / £40 / £50 switch in the header; the chosen band is drawn large. */
 @Composable
 private fun TierPicker(tier: Int, pick: (Int) -> Unit) {
-    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FeedParser.TIERS.forEach { t ->
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = (FeedParser.TIERS.indexOf(tier) - 1).coerceAtLeast(0))
+    LaunchedEffect(tier) { state.animateScrollToItem((FeedParser.TIERS.indexOf(tier) - 1).coerceAtLeast(0)) }
+    LazyRow(state = state, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(FeedParser.TIERS) { t ->
             val on = t == tier
             Text(
                 "£$t",

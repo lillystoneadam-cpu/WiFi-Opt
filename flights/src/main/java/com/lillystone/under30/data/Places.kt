@@ -10,7 +10,7 @@ object Places {
         "BRS" to (51.382 to -2.719), "BHX" to (52.452 to -1.743), "STN" to (51.885 to 0.235), "LTN" to (51.875 to -0.368),
         "LGW" to (51.153 to -0.182), "LHR" to (51.470 to -0.454), "SEN" to (51.571 to 0.696), "LCY" to (51.505 to 0.055),
         // Spain and islands
-        "ALC" to (38.345 to -0.481), "AGP" to (36.721 to -4.421), "BCN" to (41.387 to 2.170), "MAD" to (40.417 to -3.704),
+        "ALC" to (38.345 to -0.481), "LEI" to (36.834 to -2.464), "AGP" to (36.721 to -4.421), "BCN" to (41.387 to 2.170), "MAD" to (40.417 to -3.704),
         "VLC" to (39.470 to -0.376), "PMI" to (39.570 to 2.650), "IBZ" to (38.907 to 1.432), "SVQ" to (37.389 to -5.984),
         "GRO" to (41.979 to 2.821), "REU" to (41.156 to 1.107), "BIO" to (43.263 to -2.935), "SDR" to (43.462 to -3.810),
         "SCQ" to (42.878 to -8.544), "TFS" to (28.052 to -16.716), "TFN" to (28.463 to -16.251), "ACE" to (28.963 to -13.548),
