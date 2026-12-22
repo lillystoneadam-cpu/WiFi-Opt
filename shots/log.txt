@@ -1,0 +1,24 @@
+b'Performing Streamed Install\nSuccess\n'
+['Flights under', '£30', '£40', '£50', '£60', '£70', 'Refresh', 'Any UK airport → Anywhere · one way · France and UK hidden', '174', 'deals', '£11', 'cheapest', '22 Dec', 'updated', 'Trip', 'One way', 'Return', 'Dates', 'Pick dates', 'From', 'Any UK airport', 'London (all)', 'Bristol', 'Birmingham', 'To', 'Anywhere', 'Europe', 'Africa', 'Middle East', 'France and UK hidden', 'Max £30', 'Cheapest', 'Soonest', 'Newest', 'Scan now', 'Searches live Ryanair fares with your filters.', 'Cheapest right now', 'Deals', 'Calendar', 'Map', 'Search', 'Alerts']
+tap Pick dates 1
+day January 15 [('Friday, January 15, 2027', [729, 1223, 855, 1349])]
+tap Show flights 1
+tap Return 1
+tap Fri 15 Jan 2027 1
+day January 15 [('Friday, January 15, 2027', [729, 1207, 855, 1333])]
+day January 19 [('Tuesday, January 19, 2027', [351, 1333, 477, 1459])]
+tap Show flights 1
+tap Scan now 1
+['Found 62 live Ryanair fares at 21:38. Check other airlines too:']
+['Flights under', '£80', '£100', '£120', '£150', 'Refresh', 'Any UK airport → Anywhere · return · Fri 15 Jan 2027 – Tue 19 Jan 2027 · France and UK hidden', '62', 'deals', '£29.98', 'cheapest', '22 Dec', 'updated', 'Trip', 'One way', 'Return', 'Dates', 'Fri 15 Jan 2027 – Tue 19 Jan 2027', 'Clear', 'From', 'Any UK airport', 'London (all)', 'Bristol', 'Birmingham', 'To', 'Anywhere', 'Europe', 'Africa', 'Middle East', 'France and UK hidden', 'Max £100', 'Cheapest', 'Soonest', 'Newest', 'Scan now', 'Found 62 live Ryanair fares at 21:38. Check other airlines too:', 'Skyscanner', 'Google Flights', 'Dublin', 'Cheapest right now', 'NEW', 'Deals', 'Calendar', 'Map', 'Search', 'Alerts']
+['To', 'Anywhere', 'Europe', 'Africa', 'Middle East', 'France and UK hidden', 'Max £100', 'Cheapest', 'Soonest', 'Newest', 'Scan now', 'Found 62 live Ryanair fares at 21:38. Check other airlines too:', 'Skyscanner', 'Google Flights', 'Dublin', 'Cheapest right now', 'NEW', 'Dublin', 'Ireland · Fri 15 Jan – Tue 19 Jan 2027 · 4 nights', '£29.98', 'Manchester → Dublin', 'MAN – DUB · Ryanair', '62 deals', 'Copenhagen', 'Copenhagen', 'NEW', 'Deals', 'Calendar', 'Map', 'Search', 'Alerts']
+tap ±3 days 1
+['Flights under', '£80', '£100', '£120', '£150', 'Refresh', 'Any UK airport → Anywhere · return · Fri 15 Jan 2027 – Tue 19 Jan 2027 ±3 days · France and UK hidden', '62', 'deals', '£29.98', 'cheapest', '22 Dec', 'updated', 'Trip', 'One way', 'Return', 'Fri 15 Jan 2027 – Tue 19 Jan 2027', 'Clear', 'Exact', '±1 day', '±3 days', 'From', 'Any UK airport', 'London (all)']
+tap Scan now 1
+['Found 377 live Ryanair fares at 21:38. Check other airlines too:']
+['Flights under', '£80', '£100', '£120', '£150', 'Refresh', 'Any UK airport → Anywhere · return · Fri 15 Jan 2027 – Tue 19 Jan 2027 ±3 days · France and UK hidden', '377', 'deals', '£29.98', 'cheapest', '22 Dec', 'updated', 'Trip', 'One way', 'Return', 'Fri 15 Jan 2027 – Tue 19 Jan 2027', 'Clear', 'Exact', '±1 day', '±3 days', 'From', 'Any UK airport', 'London (all)']
+['Flights under', '£80', '£100', '£120', '£150', 'Refresh', 'Any UK airport → Anywhere · return · Fri 15 Jan 2027 – Tue 19 Jan 2027 ±3 days · France and UK hidden', '377', 'deals', '£29.98', 'cheapest', '22 Dec', 'updated', 'Trip', 'One way', 'Return', 'Dates', 'Fri 15 Jan 2027 – Tue 19 Jan 2027', 'Clear', 'From']
+tap Clear 1
+['Flights under', '£80', '£100', '£120', '£150', 'Refresh', 'Any UK airport → Anywhere · return, any nights · France and UK hidden', '377', 'deals', '£29.98', 'cheapest', '22 Dec', 'updated', 'Trip', 'One way', 'Return', 'Any nights', '2–3 nights', 'Dates', 'Pick dates', 'From', 'Any UK airport', 'London (all)', 'Bristol', 'Birmingham', 'To', 'Anywhere', 'Europe', 'Africa', 'Middle East']
+
+
