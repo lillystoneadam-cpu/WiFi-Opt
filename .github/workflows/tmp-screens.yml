@@ -1,0 +1,31 @@
+name: Temp screens
+on:
+  push:
+    branches: [flights-returns-scan]
+permissions:
+  contents: write
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - run: ./gradlew :flights:testDebugUnitTest :flights:assembleDebug --no-daemon
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          script: mkdir -p shots; python3 -u .github/tmp_screens.py > shots/log.txt 2>&1
+      - if: always()
+        run: |
+          mv shots /tmp/shots; git checkout --orphan flights-screens-tmp; git rm -rfq .
+          mkdir -p shots; cp /tmp/shots/* shots/; git add -f shots
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Temporary screenshots"
+          git push -f origin flights-screens-tmp
