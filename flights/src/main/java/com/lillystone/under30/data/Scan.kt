@@ -42,9 +42,11 @@ data class ScanFilter(
     val to: String,
     val max: Int,
     val excluded: Set<String>,
+    val dates: DatePick = DatePick(),
 ) {
     fun matches(d: Deal): Boolean =
-        d.isReturn == isReturn && Match.from(d.from, from) && Match.to(d, to) && Nights.ok(d, nights) &&
+        d.isReturn == isReturn && Match.from(d.from, from) && Match.to(d, to) && dates.ok(d) &&
+            (dates.fixesStay(isReturn) || Nights.ok(d, nights)) &&
             d.price > 0 && d.price <= max && d.cc !in excluded
 }
 
@@ -77,14 +79,17 @@ object Scan {
      * [asReturn] false on a return filter lists the airport's outbound fares.
      */
     fun url(airport: String, f: ScanFilter, today: LocalDate, country: String? = null, dest: String? = null, asReturn: Boolean = f.isReturn): String {
-        val end = today.plusMonths(10)
-        val stay = Nights.range(f.nights) ?: 1..30
+        val last = today.plusMonths(10)
+        val out = f.dates.out(f.isReturn) ?: today..last
+        val back = f.dates.back(f.isReturn) ?: out.start..last
+        val stay = f.dates.stay()?.takeIf { f.dates.fixesStay(f.isReturn) } ?: Nights.range(f.nights) ?: 1..30
+        fun day(d: LocalDate) = d.coerceIn(today, last)
         return buildString {
             append("https://services-api.ryanair.com/farfnd/v4/")
             append(if (asReturn) "roundTripFares" else "oneWayFares")
-            append("?departureAirportIataCode=$airport&outboundDepartureDateFrom=$today&outboundDepartureDateTo=$end")
+            append("?departureAirportIataCode=$airport&outboundDepartureDateFrom=${day(out.start)}&outboundDepartureDateTo=${day(out.endInclusive)}")
             if (asReturn) {
-                append("&inboundDepartureDateFrom=$today&inboundDepartureDateTo=$end&durationFrom=${stay.first}&durationTo=${stay.last}")
+                append("&inboundDepartureDateFrom=${day(back.start)}&inboundDepartureDateTo=${day(back.endInclusive)}&durationFrom=${stay.first}&durationTo=${stay.last}")
             }
             val cc = country ?: f.to.takeIf { it.startsWith("C:") }?.substring(2)
             if (dest != null) append("&arrivalAirportIataCode=$dest") else if (cc != null) append("&arrivalCountryCode=${cc.lowercase()}")

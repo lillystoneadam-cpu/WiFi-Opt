@@ -74,6 +74,8 @@ class Repo private constructor(private val ctx: Context) {
     val isReturn: StateFlow<Boolean> = _isReturn
     private val _nights = MutableStateFlow(prefs.nights)
     val nights: StateFlow<String> = _nights
+    private val _dates = MutableStateFlow(DatePick.load(prefs.dates, LocalDate.now()))
+    val dates: StateFlow<DatePick> = _dates
     private val _tier = MutableStateFlow(savedTier(_isReturn.value))
     val tier: StateFlow<Int> = _tier
     private val _excluded = MutableStateFlow(prefs.excluded)
@@ -111,6 +113,11 @@ class Repo private constructor(private val ctx: Context) {
         _nights.value = n; prefs.nights = n
         filtersChanged()
     }
+    fun setDates(d: DatePick) {
+        if (d == _dates.value) return
+        _dates.value = d; prefs.dates = d.save()
+        filtersChanged()
+    }
     private fun savedTier(r: Boolean): Int = FeedParser.tiers(r).let { list ->
         (if (r) prefs.tierReturn else prefs.tier).takeIf { it in list } ?: list.first()
     }
@@ -140,9 +147,10 @@ class Repo private constructor(private val ctx: Context) {
 
     /** Deals that pass every current filter. */
     fun visible(feed: Feed?, tier: Int, excluded: Set<String>, from: String, to: String,
-        isReturn: Boolean, nights: String, max: Int = tier): List<Deal> =
+        isReturn: Boolean, nights: String, max: Int = tier, dates: DatePick = DatePick()): List<Deal> =
         feed?.deals.orEmpty().filter {
-            FeedParser.isLive(it, minOf(tier, max), excluded) && it.isReturn == isReturn && Nights.ok(it, nights) &&
+            FeedParser.isLive(it, minOf(tier, max), excluded) && it.isReturn == isReturn && dates.ok(it) &&
+                (dates.fixesStay(isReturn) || Nights.ok(it, nights)) &&
                 Match.from(it.from, from) && Match.to(it, to)
         }
 
@@ -152,7 +160,7 @@ class Repo private constructor(private val ctx: Context) {
 
     // ---------- Scan now ----------
 
-    fun currentFilter() = ScanFilter(_isReturn.value, _nights.value, _from.value, _to.value, minOf(_tier.value, _max.value), _excluded.value)
+    fun currentFilter() = ScanFilter(_isReturn.value, _nights.value, _from.value, _to.value, minOf(_tier.value, _max.value), _excluded.value, _dates.value)
 
     /** Searches live fares with the current filters and adds what it finds to every tab. */
     fun scanNow() {
@@ -208,7 +216,7 @@ class Repo private constructor(private val ctx: Context) {
             val time = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
             val extra = if (missed > 0) " $missed airport${if (missed == 1) " was" else "s were"} only partly checked." else ""
             _scan.value = ScanState(
-                message = if (found.isEmpty()) "No live Ryanair fares match these filters right now.$extra Try a higher price, or check other airlines:"
+                message = if (found.isEmpty()) "No live Ryanair fares match these filters right now.$extra Try a higher price${if (f.dates.isSet) " or nearby dates" else ""}, or check other airlines:"
                 else "Found ${found.size} live Ryanair fare${if (found.size == 1) "" else "s"} at $time.$extra Check other airlines too:",
             )
         }

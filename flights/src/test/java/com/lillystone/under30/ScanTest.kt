@@ -81,4 +81,37 @@ class ScanTest {
         val broken = Scan.search("BRS", filter(to = "ALL"), today) { u -> if ("arrivalCountryCode=pt" in u) null else get(u) }
         assertTrue(broken.reached); assertFalse(broken.complete)
     }
+
+    @Test fun exactReturnDatesMatchOnlyThoseDays() {
+        val d = deals(answer(29.98)).single() // 27 Feb to 4 Mar
+        val out = LocalDate.of(2027, 2, 27); val back = LocalDate.of(2027, 3, 4)
+        assertTrue(DatePick(out, back).ok(d))
+        assertTrue(DatePick(out).ok(d))
+        assertFalse(DatePick(out, back.plusDays(1)).ok(d))
+        assertTrue(DatePick(out.plusDays(1), back.minusDays(1), 1).ok(d))
+        assertFalse(DatePick(out.plusDays(2), back, 1).ok(d))
+        assertFalse(DatePick(out).ok(d.copy(date = null)))
+        // Picked days win over the nights filter.
+        assertTrue(filter(nights = "12-16").copy(dates = DatePick(out, back)).matches(d))
+        assertFalse(filter(nights = "12-16").copy(dates = DatePick(out)).matches(d))
+    }
+    @Test fun oneWayDatesAreADayOrAWindow() {
+        val d = deals(answer(20.0), false).single()
+        assertTrue(DatePick(LocalDate.of(2027, 2, 20), LocalDate.of(2027, 3, 1)).ok(d))
+        assertFalse(DatePick(LocalDate.of(2027, 2, 28), LocalDate.of(2027, 3, 1), 3).ok(d))
+        assertTrue(DatePick(LocalDate.of(2027, 2, 26), null, 1).ok(d))
+        assertFalse(DatePick(LocalDate.of(2027, 2, 26)).ok(d))
+    }
+    @Test fun scanAsksForThePickedDates() {
+        val f = filter().copy(dates = DatePick(LocalDate.of(2026, 12, 23), LocalDate.of(2026, 12, 30), 3))
+        val u = Scan.url("BRS", f, today)
+        listOf("outboundDepartureDateFrom=2026-12-22&outboundDepartureDateTo=2026-12-26", "inboundDepartureDateFrom=2026-12-27&inboundDepartureDateTo=2027-01-02", "durationFrom=1&durationTo=13")
+            .forEach { assertTrue("$it in $u", u.contains(it)) }
+    }
+    @Test fun savedDatesReloadUnlessPast() {
+        val p = DatePick(LocalDate.of(2027, 1, 8), null, 3)
+        assertEquals(p, DatePick.load(p.save(), today))
+        assertFalse(DatePick.load(p.save(), LocalDate.of(2027, 1, 9)).isSet)
+        assertFalse(DatePick.load("", today).isSet)
+    }
 }

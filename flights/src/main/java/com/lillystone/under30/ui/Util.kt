@@ -6,6 +6,7 @@ import android.net.Uri
 import android.provider.CalendarContract
 import java.time.ZoneId
 import android.widget.Toast
+import com.lillystone.under30.data.DatePick
 import com.lillystone.under30.data.Deal
 import com.lillystone.under30.data.Match
 import com.lillystone.under30.data.Nights
@@ -28,6 +29,13 @@ fun dateText(d: Deal): String = when {
 }
 
 fun nightsText(n: Int): String = "$n night${if (n == 1) "" else "s"}"
+
+/** The picked dates in words, e.g. "Sat 27 Feb – Thu 4 Mar ±1 day". */
+fun datesText(p: DatePick, isReturn: Boolean): String {
+    val s = p.start ?: return "Any dates"
+    val days = if (p.end == null || (p.end == s && !isReturn)) shortDate(s) else "${shortDate(s)} – ${shortDate(p.end)}"
+    return days + if (p.flex > 0 && !p.isWindow(isReturn)) " ±${p.flex} day${if (p.flex == 1) "" else "s"}" else ""
+}
 
 fun tripText(isReturn: Boolean): String = if (isReturn) "return" else "one way"
 
@@ -61,14 +69,23 @@ fun googleExplore(name: String, isReturn: Boolean = false): String =
 fun skyscannerFor(f: ScanFilter): String {
     val from = when (f.from) { "ALL", "UK" -> "uk"; "LON" -> "lond"; else -> f.from.lowercase() }
     val rtn = if (f.isReturn) 1 else 0
-    return if (f.to.startsWith("C:")) "https://www.skyscanner.net/transport/flights/$from/${f.to.substring(2).lowercase().let { if (it == "gb") "uk" else it }}/?adultsv2=1&rtn=$rtn"
-    else "https://www.skyscanner.net/transport/flights-from/$from/?adultsv2=1&rtn=$rtn"
+    val s = f.dates.start
+    val on = if (s == null) "" else yymmdd(s) + "/" + (f.dates.end?.takeIf { f.isReturn }?.let { yymmdd(it) + "/" } ?: "")
+    return if (f.to.startsWith("C:")) "https://www.skyscanner.net/transport/flights/$from/${f.to.substring(2).lowercase().let { if (it == "gb") "uk" else it }}/$on?adultsv2=1&rtn=$rtn"
+    else "https://www.skyscanner.net/transport/flights-from/$from/$on?adultsv2=1&rtn=$rtn"
 }
 
 fun googleFor(f: ScanFilter): String {
     val from = when (f.from) { "ALL", "UK" -> "the UK"; else -> Match.fromLabel(f.from).removeSuffix(" (all)") }
     val to = if (f.to == "ALL") "anywhere" else Match.toLabel(f.to)
-    val stay = Nights.range(f.nights)?.takeIf { f.isReturn }?.let { " for ${it.first} to ${it.last} nights" } ?: ""
+    val p = f.dates
+    val on = when {
+        p.start == null -> ""
+        p.fixesStay(f.isReturn) -> " on ${p.start} returning ${p.end}"
+        p.isWindow(f.isReturn) -> " between ${p.start} and ${p.end}"
+        else -> " on ${p.start}"
+    }
+    val stay = on + (Nights.range(f.nights)?.takeIf { f.isReturn && !p.fixesStay(true) }?.let { " for ${it.first} to ${it.last} nights" } ?: "")
     val q = (if (f.isReturn) "round trip" else "one way") + " flights from $from to $to$stay under £${f.max}"
     return "https://www.google.com/travel/explore?q=${Uri.encode(q)}&curr=GBP"
 }

@@ -85,8 +85,9 @@ fun DealsScreen(open: (String) -> Unit) {
     val to by repo.to.collectAsState()
     val isReturn by repo.isReturn.collectAsState()
     val nights by repo.nights.collectAsState()
+    val dates by repo.dates.collectAsState()
 
-    val shown = repo.visible(feed, tier, excluded, from, to, isReturn, nights, max)
+    val shown = repo.visible(feed, tier, excluded, from, to, isReturn, nights, max, dates)
         .let { list ->
             when (sort) {
                 "date" -> list.sortedWith(compareBy<Deal> { it.date ?: LocalDate.MAX }.thenBy { it.price })
@@ -115,7 +116,7 @@ fun DealsScreen(open: (String) -> Unit) {
                         }) { Icon(Icons.Filled.Refresh, "Refresh", tint = Ink) }
                     }
                 }
-                Text("${Match.fromLabel(from)} → ${Match.toLabel(to)} · ${if (isReturn) "return, " + Nights.label(nights).lowercase() else "one way"} · ${hiddenLabel()}", color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
+                Text("${Match.fromLabel(from)} → ${Match.toLabel(to)} · ${if (!isReturn) "one way" else if (dates.fixesStay(true)) "return" else "return, " + Nights.label(nights).lowercase()}${if (dates.isSet) " · " + datesText(dates, isReturn) else ""} · ${hiddenLabel()}", color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.padding(top = 16.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     Stat(shown.size.toString(), if (shown.size == 1) "deal" else "deals")
                     Stat(shown.minOfOrNull { it.price }?.let { money(it) } ?: "–", "cheapest")
@@ -129,7 +130,7 @@ fun DealsScreen(open: (String) -> Unit) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        item { FilterBar(includeTier = false) }
+        item { FilterBar(includeTier = false, includeDates = true) }
         item {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Max ${money(max.toDouble())}", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelLarge)
@@ -153,7 +154,8 @@ fun DealsScreen(open: (String) -> Unit) {
         if (shown.isEmpty()) {
             item {
                 Text(
-                    if (isReturn) "No return fares here yet. Tap Scan now to search live with your filters."
+                    if (dates.isSet) "No fares in the list for these dates. Tap Scan now to search them live."
+                    else if (isReturn) "No return fares here yet. Tap Scan now to search live with your filters."
                     else "No deals under £${minOf(max, tier)} for this choice yet. Tap Scan now, or try a higher price, another airport or more countries.",
                     Modifier.fillMaxWidth().padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
