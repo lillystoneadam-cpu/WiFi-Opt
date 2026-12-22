@@ -47,6 +47,11 @@ class Prefs(ctx: Context) {
         get() = sp.getString("nights", "") ?: ""
         set(v) = sp.edit().putString("nights", v).apply()
 
+    /** Dates picked on the Deals tab, as saved by [DatePick]. */
+    var dates: String
+        get() = sp.getString("dates", "") ?: ""
+        set(v) = sp.edit().putString("dates", v).apply()
+
     /** Country codes (ISO-2) the user has hidden. UK and France are hidden to start with. */
     var excluded: Set<String>
         get() = sp.getStringSet("excluded", null)?.toSet() ?: FeedParser.DEFAULT_EXCLUDED

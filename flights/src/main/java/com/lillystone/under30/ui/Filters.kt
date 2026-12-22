@@ -175,13 +175,14 @@ private val QUICK_FROM = listOf("UK", "LON", "BRS", "BHX", "MAN", "EDI", "GLA")
  * so all tabs change together and a fresh list is fetched straight away.
  */
 @Composable
-fun FilterBar(includeTier: Boolean) {
+fun FilterBar(includeTier: Boolean, includeDates: Boolean = false) {
     val repo = Repo.get(LocalContext.current)
     val from by repo.from.collectAsState()
     val to by repo.to.collectAsState()
     val tier by repo.tier.collectAsState()
     val isReturn by repo.isReturn.collectAsState()
     val nights by repo.nights.collectAsState()
+    val dates by repo.dates.collectAsState()
     var fromSheet by remember { mutableStateOf(false) }
     var toSheet by remember { mutableStateOf(false) }
     val black = FilterChipDefaults.filterChipColors(selectedContainerColor = Ink, selectedLabelColor = Color.White)
@@ -192,7 +193,8 @@ fun FilterBar(includeTier: Boolean) {
         item { RowLabel("Trip") }
         item { FilterChip(selected = !isReturn, onClick = { repo.setReturn(false) }, label = { Text("One way") }, colors = black) }
         item { FilterChip(selected = isReturn, onClick = { repo.setReturn(true) }, label = { Text("Return") }, colors = black) }
-        if (isReturn) {
+        // On the Deals tab, picking both days of a return already sets how long you stay.
+        if (isReturn && !(includeDates && dates.fixesStay(true))) {
             items(Nights.OPTIONS) { n ->
                 FilterChip(
                     selected = nights == n, onClick = { repo.setNights(n) }, label = { Text(Nights.label(n)) },
@@ -201,6 +203,7 @@ fun FilterBar(includeTier: Boolean) {
             }
         }
     }
+    if (includeDates) DateRow(dates, isReturn) { repo.setDates(it) }
     // From
     LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
