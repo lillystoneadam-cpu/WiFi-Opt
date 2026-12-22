@@ -77,8 +77,8 @@ private fun DatesDialog(dates: DatePick, isReturn: Boolean, onDismiss: () -> Uni
     val today = remember { LocalDate.now() }
     val last = remember { today.plusMonths(10) }
     val state = rememberDateRangePickerState(
-        initialSelectedStartDateMillis = dates.start?.millis(),
-        initialSelectedEndDateMillis = dates.end?.millis(),
+        // Nothing is preselected, so the first tap is always the first day. It opens at the month picked before.
+        initialDisplayedMonthMillis = (dates.start ?: today).millis(),
         yearRange = today.year..last.year,
         selectableDates = remember {
             object : SelectableDates {
