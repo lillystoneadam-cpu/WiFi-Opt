@@ -85,7 +85,7 @@ private fun DealDetail(d: Deal, back: () -> Unit) {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 Row(Modifier.padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("One way from", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                        Text(if (d.isReturn) "Return from" else "One way from", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
                         Text(d.fromName, style = MaterialTheme.typography.headlineSmall)
                     }
                     PricePill(d.price, big = true)
@@ -107,7 +107,7 @@ private fun DealDetail(d: Deal, back: () -> Unit) {
                     "Fare seen ${d.foundAt?.let { shortDate(it) } ?: "recently"}${if (d.source.isNotBlank()) " on ${d.source}" else ""}. Prices change fast and usually exclude bags.",
                     Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                 )
-                if (d.sourceUrl.isNotBlank()) TextButton(onClick = { openUrl(ctx, d.sourceUrl) }) { Text("View where it was found") }
+                if (d.sourceUrl.isNotBlank()) TextButton(onClick = { openUrl(ctx, d.sourceUrl) }) { Text(if (d.source == "Ryanair") "See this fare on Ryanair" else "View where it was found") }
 
                 if (d.fact.isNotBlank()) {
                     Card(
@@ -135,8 +135,8 @@ private fun DealDetail(d: Deal, back: () -> Unit) {
                     Icon(Icons.Filled.PhotoLibrary, null, Modifier.padding(end = 8.dp).size(18.dp)); Text("More photos")
                 }
 
-                SectionTitle("Good to know")
-                Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer)) {
+                if (listOf(d.lang, d.currency, d.weather, d.transfer).any { it.isNotBlank() }) SectionTitle("Good to know")
+                if (listOf(d.lang, d.currency, d.weather, d.transfer).any { it.isNotBlank() }) Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = cs.surfaceContainer)) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                         InfoRow("Language", d.lang)
                         InfoRow("Currency", d.currency)
@@ -189,7 +189,7 @@ private fun BoardingPass(d: Deal) {
         }
         HorizontalDivider(color = cs.outlineVariant)
         Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
-            PassField("Date", dateText(d), Modifier.weight(1f))
+            PassField(if (d.isReturn) "Dates" else "Date", dateText(d), Modifier.weight(1f))
             PassField("Airline", d.airline, Modifier.weight(1f))
             PassField("Fare", money(d.price), Modifier.weight(0.6f))
         }

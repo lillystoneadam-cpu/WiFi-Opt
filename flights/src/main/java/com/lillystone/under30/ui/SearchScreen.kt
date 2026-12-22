@@ -56,10 +56,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.lillystone.under30.data.AIRPORTS
+import com.lillystone.under30.data.Nights
 import com.lillystone.under30.data.PlaceHit
 import com.lillystone.under30.data.Prefs
 import com.lillystone.under30.data.Repo
 import com.lillystone.under30.data.World
+import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -86,28 +88,33 @@ private fun toPlain(to: String): String = when {
 
 private fun monthOf(m: String): YearMonth? = runCatching { YearMonth.parse(m) }.getOrNull()
 
-private fun skyscanner(from: String, to: String, month: String): String {
+private fun skyscanner(from: String, to: String, month: String, isReturn: Boolean): String {
+    val rtn = if (isReturn) 1 else 0
     val ym = monthOf(month)?.let { "&oym=" + it.format(DateTimeFormatter.ofPattern("yyMM")) + "&selectedoday=01" } ?: ""
     val f = from.lowercase()
     return when {
-        to.isBlank() -> "https://www.skyscanner.net/transport/flights-from/$f/?adultsv2=1&rtn=0$ym"
-        to.startsWith("cc:") -> "https://www.skyscanner.net/transport/flights/$f/${to.removePrefix("cc:").lowercase()}/?adultsv2=1&rtn=0$ym"
-        else -> "https://www.skyscanner.net/transport/flights/$f/${to.lowercase()}/?adultsv2=1&rtn=0$ym"
+        to.isBlank() -> "https://www.skyscanner.net/transport/flights-from/$f/?adultsv2=1&rtn=$rtn$ym"
+        to.startsWith("cc:") -> "https://www.skyscanner.net/transport/flights/$f/${to.removePrefix("cc:").lowercase()}/?adultsv2=1&rtn=$rtn$ym"
+        else -> "https://www.skyscanner.net/transport/flights/$f/${to.lowercase()}/?adultsv2=1&rtn=$rtn$ym"
     }
 }
 
-private fun google(from: String, to: String, month: String): String {
+private fun google(from: String, to: String, month: String, isReturn: Boolean, nights: String): String {
+    val kind = if (isReturn) "round trip" else "one way"
+    val stay = Nights.range(nights)?.takeIf { isReturn }?.let { " for ${it.first} to ${it.last} nights" } ?: ""
     val fromTxt = World.airport(from)?.let { "${it.city} (${it.code})" } ?: from
     val when_ = monthOf(month)?.let { " in " + it.format(monthLong) } ?: ""
     return if (to.isBlank()) {
-        "https://www.google.com/travel/explore?q=${Uri.encode("one way flights from $fromTxt$when_")}&curr=GBP"
+        "https://www.google.com/travel/explore?q=${Uri.encode("$kind flights from $fromTxt$when_$stay")}&curr=GBP"
     } else {
-        "https://www.google.com/travel/flights?q=${Uri.encode("one way flights from $fromTxt to ${toPlain(to)}$when_")}&curr=GBP"
+        "https://www.google.com/travel/flights?q=${Uri.encode("$kind flights from $fromTxt to ${toPlain(to)}$when_$stay")}&curr=GBP"
     }
 }
 
-private fun kayak(from: String, to: String, month: String): String {
-    val day = monthOf(month)?.atDay(1)?.toString()
+private fun kayak(from: String, to: String, month: String, isReturn: Boolean, nights: String): String {
+    // Kayak needs real dates: the 1st of the month (or today), and back after the shortest chosen stay.
+    val out = monthOf(month)?.atDay(1)?.let { maxOf(it, LocalDate.now()) } ?: if (isReturn) LocalDate.now().plusMonths(1) else null
+    val day = out?.let { d -> "$d" + if (isReturn) "/${d.plusDays((Nights.range(nights)?.first ?: 7).toLong())}" else "" }
     return if (to.isBlank() || to.startsWith("cc:")) "https://www.kayak.co.uk/explore/${from.uppercase()}-anywhere"
     else "https://www.kayak.co.uk/flights/${from.uppercase()}-${to.uppercase()}" + (day?.let { "/$it" } ?: "") + "?sort=price_a"
 }
@@ -118,6 +125,8 @@ fun SearchScreen() {
     val prefs = remember { Prefs(ctx) }
     val repo = Repo.get(ctx)
     val tier by repo.tier.collectAsState()
+    val isReturn by repo.isReturn.collectAsState()
+    val nights by repo.nights.collectAsState()
     val cs = MaterialTheme.colorScheme
     var from by remember { mutableStateOf(prefs.searchFrom) }
     var to by remember { mutableStateOf(prefs.searchTo) }
@@ -166,6 +175,18 @@ fun SearchScreen() {
             }
         }
         item {
+            LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(listOf(false to "One way", true to "Return")) { (r, l) ->
+                    FilterChip(selected = isReturn == r, onClick = { repo.setReturn(r) }, label = { Text(l) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Ink, selectedLabelColor = Color.White))
+                }
+                if (isReturn) items(Nights.OPTIONS) { n ->
+                    FilterChip(selected = nights == n, onClick = { repo.setNights(n) }, label = { Text(Nights.label(n)) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Runway, selectedLabelColor = Ink))
+                }
+            }
+        }
+        item {
             Text("When", Modifier.padding(start = 20.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMedium)
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
@@ -182,15 +203,15 @@ fun SearchScreen() {
         item {
             Column(Modifier.padding(16.dp)) {
                 Button(
-                    onClick = { go(skyscanner(from, to, month)) }, modifier = Modifier.fillMaxWidth().height(54.dp),
+                    onClick = { go(skyscanner(from, to, month, isReturn)) }, modifier = Modifier.fillMaxWidth().height(54.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = Runway, contentColor = Ink),
                 ) { Icon(Icons.Filled.Search, null, Modifier.padding(end = 8.dp)); Text("Search Skyscanner") }
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(onClick = { go(google(from, to, month)) }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Google Flights") }
-                    OutlinedButton(onClick = { go(kayak(from, to, month)) }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Kayak") }
+                    OutlinedButton(onClick = { go(google(from, to, month, isReturn, nights)) }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Google Flights") }
+                    OutlinedButton(onClick = { go(kayak(from, to, month, isReturn, nights)) }, modifier = Modifier.weight(1f).height(48.dp)) { Text("Kayak") }
                 }
                 Text(
-                    "One way, cheapest first. Sort by price there and look for fares under £$tier.",
+                    "${if (isReturn) "Return" else "One way"}, cheapest first. Sort by price there and look for fares under £$tier.",
                     Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                 )
             }
@@ -222,8 +243,8 @@ fun SearchScreen() {
                 AIRPORTS.forEach { a ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(a.name, Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleMedium)
-                        OutlinedButton(onClick = { openUrl(ctx, skyscannerEverywhere(a.code)) }) { Text("Skyscanner") }
-                        OutlinedButton(onClick = { openUrl(ctx, googleExplore(a.name)) }, Modifier.padding(start = 8.dp)) { Text("Map") }
+                        OutlinedButton(onClick = { openUrl(ctx, skyscannerEverywhere(a.code, isReturn)) }) { Text("Skyscanner") }
+                        OutlinedButton(onClick = { openUrl(ctx, googleExplore(a.name, isReturn)) }, Modifier.padding(start = 8.dp)) { Text("Map") }
                     }
                 }
             }

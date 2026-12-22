@@ -38,7 +38,7 @@ class DealWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val prefs = Prefs(applicationContext)
         val feed = Repo.get(applicationContext).refresh() ?: return Result.retry()
         prefs.lastCheck = System.currentTimeMillis()
-        val live = feed.deals.filter { FeedParser.isLive(it, FeedParser.MAX_PRICE.toInt(), prefs.excluded) }
+        val live = feed.deals.filter { FeedParser.isLive(it, excluded = prefs.excluded) }
         val seen = prefs.seenIds.toMutableSet()
 
         // The first check only records what is already there, so the board isn't announced all at once.
@@ -67,7 +67,7 @@ class DealWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val nm = ctx.getSystemService(NotificationManager::class.java)
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, "New cheap flights", NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = "New one-way fares under your price limit" },
+                    .apply { description = "New fares under your price limit" },
             )
         }
 
@@ -98,7 +98,7 @@ class DealWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     .putExtra(MainActivity.EXTRA_DEAL, if (deals.size == 1) first.id else null),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-            fun line(d: Deal) = "${money(d.price)} ${d.fromName} → ${d.city}" + (d.date?.let { " · ${shortDate(it)}" } ?: "")
+            fun line(d: Deal) = "${money(d.price)}${if (d.isReturn) " return" else ""} ${d.fromName} → ${d.city}" + (d.date?.let { " · ${shortDate(it)}" } ?: "")
             val title = if (deals.size == 1) "${money(first.price)} to ${first.city}" else "${deals.size} new cheap flights"
             val style = NotificationCompat.InboxStyle()
             deals.take(5).forEach { style.addLine(line(it)) }

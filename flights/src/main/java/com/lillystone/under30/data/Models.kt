@@ -3,6 +3,7 @@ package com.lillystone.under30.data
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 data class Deal(
     val id: String,
@@ -30,7 +31,12 @@ data class Deal(
     val expired: Boolean,
     val lat: Double? = null,
     val lon: Double? = null,
-)
+    val isReturn: Boolean = false,
+    val returnDate: LocalDate? = null,
+) {
+    /** Nights away on a return trip, when both dates are known. */
+    val nights: Int? get() = if (date != null && returnDate != null) ChronoUnit.DAYS.between(date, returnDate).toInt() else null
+}
 
 data class Feed(val updated: LocalDate?, val deals: List<Deal>)
 
@@ -47,9 +53,12 @@ fun airportGroupOf(code: String): String =
     AIRPORTS.firstOrNull { code.uppercase() in it.codes }?.code ?: code.uppercase()
 
 object FeedParser {
-    /** The scan collects fares up to this price; the app shows bands from £30 to £100. */
-    const val MAX_PRICE = 100.0
+    /** Highest price shown: one way £100, return £250 (both flights together). */
+    const val MAX_ONE_WAY = 100
+    const val MAX_RETURN = 250
     val TIERS = listOf(30, 40, 50, 60, 70, 80, 90, 100)
+    val RETURN_TIERS = listOf(50, 60, 80, 100, 120, 150, 200, 250)
+    fun tiers(isReturn: Boolean) = if (isReturn) RETURN_TIERS else TIERS
     val DEFAULT_EXCLUDED = setOf("GB", "FR")
 
     fun parse(text: String): Feed {
@@ -97,11 +106,13 @@ object FeedParser {
             expired = o.optString("status") == "expired",
             lat = o.optDouble("lat").takeIf { !it.isNaN() },
             lon = o.optDouble("lon").takeIf { !it.isNaN() },
+            isReturn = o.optString("trip") == "return",
+            returnDate = date(o.optString("returnDate")),
         )
     }
 
     /** A deal worth showing today: at or under [max], not in a hidden country, dated within the next 10 months. */
-    fun isLive(d: Deal, max: Int = 100, excluded: Set<String> = emptySet(), today: LocalDate = LocalDate.now()): Boolean {
+    fun isLive(d: Deal, max: Int = if (d.isReturn) MAX_RETURN else MAX_ONE_WAY, excluded: Set<String> = emptySet(), today: LocalDate = LocalDate.now()): Boolean {
         if (d.expired || d.cc in excluded) return false
         if (d.price <= 0.0 || d.price > max) return false
         val date = d.date ?: return true

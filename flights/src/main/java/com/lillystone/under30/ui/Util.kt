@@ -7,6 +7,9 @@ import android.provider.CalendarContract
 import java.time.ZoneId
 import android.widget.Toast
 import com.lillystone.under30.data.Deal
+import com.lillystone.under30.data.Match
+import com.lillystone.under30.data.Nights
+import com.lillystone.under30.data.ScanFilter
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -18,30 +21,57 @@ private val longFmt = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.UK)
 
 fun shortDate(d: LocalDate): String = if (d.year == LocalDate.now().year) d.format(shortFmt) else d.format(longFmt)
 
-fun dateText(d: Deal): String = d.date?.let { shortDate(it) } ?: "Various dates"
+fun dateText(d: Deal): String = when {
+    d.date == null -> "Various dates"
+    d.returnDate == null -> shortDate(d.date)
+    else -> "${if (d.date.year == d.returnDate.year) d.date.format(shortFmt) else shortDate(d.date)} – ${shortDate(d.returnDate)}" + (d.nights?.let { " · ${nightsText(it)}" } ?: "")
+}
+
+fun nightsText(n: Int): String = "$n night${if (n == 1) "" else "s"}"
+
+fun tripText(isReturn: Boolean): String = if (isReturn) "return" else "one way"
+
 
 fun isNew(d: Deal): Boolean = d.foundAt?.let { !it.isBefore(LocalDate.now().minusDays(3)) } ?: false
 
 private fun yymmdd(d: LocalDate) = d.format(DateTimeFormatter.ofPattern("yyMMdd"))
 
 fun skyscannerUrl(d: Deal): String {
-    val date = d.date?.let { yymmdd(it) + "/" } ?: ""
-    return "https://www.skyscanner.net/transport/flights/${d.from.lowercase()}/${d.to.lowercase()}/$date?adultsv2=1&cabinclass=economy&rtn=0"
+    val date = (d.date?.let { yymmdd(it) + "/" } ?: "") + (if (d.date != null) d.returnDate?.let { yymmdd(it) + "/" } ?: "" else "")
+    return "https://www.skyscanner.net/transport/flights/${d.from.lowercase()}/${d.to.lowercase()}/$date?adultsv2=1&cabinclass=economy&rtn=${if (d.isReturn) 1 else 0}"
 }
 
 fun googleFlightsUrl(d: Deal): String {
-    val q = "one way flights from ${d.from} to ${d.to}" + (d.date?.let { " on $it" } ?: "")
+    val q = (if (d.isReturn) "round trip" else "one way") + " flights from ${d.from} to ${d.to}" +
+        (d.date?.let { " on $it" } ?: "") + (d.returnDate?.let { " returning $it" } ?: "")
     return "https://www.google.com/travel/flights?q=${Uri.encode(q)}&curr=GBP"
 }
 
 fun photosUrl(d: Deal): String = "https://www.google.com/search?tbm=isch&q=${Uri.encode("${d.city} ${d.country}")}"
 
-fun skyscannerEverywhere(code: String): String {
+fun skyscannerEverywhere(code: String, isReturn: Boolean = false): String {
     val c = if (code == "LON") "lond" else code.lowercase()
-    return "https://www.skyscanner.net/transport/flights-from/$c/?adultsv2=1&rtn=0"
+    return "https://www.skyscanner.net/transport/flights-from/$c/?adultsv2=1&rtn=${if (isReturn) 1 else 0}"
 }
 
-fun googleExplore(name: String): String = "https://www.google.com/travel/explore?q=${Uri.encode("one way flights from $name")}&curr=GBP"
+fun googleExplore(name: String, isReturn: Boolean = false): String =
+    "https://www.google.com/travel/explore?q=${Uri.encode("${if (isReturn) "round trip" else "one way"} flights from $name")}&curr=GBP"
+
+/** Skyscanner across every airline for the Deals tab's choices. Regions open as "everywhere", as Skyscanner has no regions. */
+fun skyscannerFor(f: ScanFilter): String {
+    val from = when (f.from) { "ALL", "UK" -> "uk"; "LON" -> "lond"; else -> f.from.lowercase() }
+    val rtn = if (f.isReturn) 1 else 0
+    return if (f.to.startsWith("C:")) "https://www.skyscanner.net/transport/flights/$from/${f.to.substring(2).lowercase().let { if (it == "gb") "uk" else it }}/?adultsv2=1&rtn=$rtn"
+    else "https://www.skyscanner.net/transport/flights-from/$from/?adultsv2=1&rtn=$rtn"
+}
+
+fun googleFor(f: ScanFilter): String {
+    val from = when (f.from) { "ALL", "UK" -> "the UK"; else -> Match.fromLabel(f.from).removeSuffix(" (all)") }
+    val to = if (f.to == "ALL") "anywhere" else Match.toLabel(f.to)
+    val stay = Nights.range(f.nights)?.takeIf { f.isReturn }?.let { " for ${it.first} to ${it.last} nights" } ?: ""
+    val q = (if (f.isReturn) "round trip" else "one way") + " flights from $from to $to$stay under £${f.max}"
+    return "https://www.google.com/travel/explore?q=${Uri.encode(q)}&curr=GBP"
+}
 
 fun openUrl(ctx: Context, url: String) {
     try {
@@ -52,7 +82,7 @@ fun openUrl(ctx: Context, url: String) {
 }
 
 fun shareDeal(ctx: Context, d: Deal) {
-    val text = "${money(d.price)} one way, ${d.fromName} to ${d.city}, ${d.country} · ${dateText(d)} · ${d.airline}\n${skyscannerUrl(d)}"
+    val text = "${money(d.price)} ${tripText(d.isReturn)}, ${d.fromName} to ${d.city}, ${d.country} · ${dateText(d)} · ${d.airline}\n${skyscannerUrl(d)}"
     val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
     try {
         ctx.startActivity(Intent.createChooser(send, "Share deal").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -66,12 +96,12 @@ fun addToCalendar(ctx: Context, d: Deal) {
     val start = date.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli()
     val i = Intent(Intent.ACTION_INSERT)
         .setData(CalendarContract.Events.CONTENT_URI)
-        .putExtra(CalendarContract.Events.TITLE, "Flight to ${d.city} (${money(d.price)})")
+        .putExtra(CalendarContract.Events.TITLE, "${if (d.isReturn) "Trip" else "Flight"} to ${d.city} (${money(d.price)})")
         .putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
         .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
-        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 86_400_000L)
+        .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 86_400_000L * ((d.nights ?: 0) + 1))
         .putExtra(CalendarContract.Events.EVENT_LOCATION, "${d.fromName} (${d.from}) to ${d.city} (${d.to})")
-        .putExtra(CalendarContract.Events.DESCRIPTION, "${d.airline}, one way, ${money(d.price)} when seen. Check the live price: ${skyscannerUrl(d)}")
+        .putExtra(CalendarContract.Events.DESCRIPTION, "${d.airline}, ${tripText(d.isReturn)}, ${money(d.price)} when seen. Check the live price: ${skyscannerUrl(d)}")
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
         ctx.startActivity(i)

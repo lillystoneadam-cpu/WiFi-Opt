@@ -83,10 +83,12 @@ fun MapScreen(open: (String) -> Unit) {
     val excluded by repo.excluded.collectAsState()
     val from by repo.from.collectAsState()
     val to by repo.to.collectAsState()
+    val isReturn by repo.isReturn.collectAsState()
+    val nights by repo.nights.collectAsState()
     var selected by remember { mutableStateOf<String?>(null) }
     var fitTick by remember { mutableIntStateOf(0) }
 
-    val shown = repo.visible(feed, tier, excluded, from, to).filter { it.point() != null }
+    val shown = repo.visible(feed, tier, excluded, from, to, isReturn, nights).filter { it.point() != null }
     // One pin per destination: the cheapest fare there.
     val pins = shown.groupBy { it.to }.values.map { list -> list.minBy { it.price } }
     val chosen = pins.firstOrNull { it.id == selected }
@@ -142,7 +144,7 @@ fun MapScreen(open: (String) -> Unit) {
         ) {
             Text("Where they go", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Under £$tier · ${pins.size} destination${if (pins.size == 1) "" else "s"} · tap a price to see the deal",
+                "${if (isReturn) "Return" else "One way"} under £$tier · ${pins.size} destination${if (pins.size == 1) "" else "s"} · tap a price to see the deal",
                 Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             FilterBar(includeTier = true)

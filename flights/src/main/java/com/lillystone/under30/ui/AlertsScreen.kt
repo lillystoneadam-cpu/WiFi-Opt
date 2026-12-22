@@ -117,7 +117,7 @@ fun AlertsScreen() {
                 )
                 SectionTitle("How it works")
                 Text(
-                    "Every morning a scan looks at Skyscanner, Google Flights, Kayak, momondo and airline sale pages for one-way fares of £100 or less from every UK airport to anywhere in the world. The app picks up the new list and alerts you about fares under your limit that you haven't seen, leaving out any countries you've hidden. Destination photos and guides come from Wikipedia.",
+                    "Every morning a scan looks at Skyscanner, Google Flights, Kayak, momondo and airline sale pages for one-way fares of £100 or less from every UK airport to anywhere in the world. The app picks up the new list and alerts you about fares under your limit that you haven't seen, leaving out any countries you've hidden. For live prices or return trips, use Scan now on the Deals tab. Destination photos and guides come from Wikipedia.",
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }

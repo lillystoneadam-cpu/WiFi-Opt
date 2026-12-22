@@ -31,10 +31,21 @@ class Prefs(ctx: Context) {
         get() = sp.getLong("lastCheck", 0L)
         set(v) = sp.edit().putLong("lastCheck", v).apply()
 
-    /** Price band shown across the app: 30, 40 or 50. */
+    /** One-way price band shown across the app, £30 to £100. */
     var tier: Int
         get() = sp.getInt("tier", 30)
         set(v) = sp.edit().putInt("tier", v).apply()
+
+    /** "oneway" or "return", and the return trip's own price band and length of stay. */
+    var trip: String
+        get() = sp.getString("trip", "oneway") ?: "oneway"
+        set(v) = sp.edit().putString("trip", v).apply()
+    var tierReturn: Int
+        get() = sp.getInt("tierReturn", 100)
+        set(v) = sp.edit().putInt("tierReturn", v).apply()
+    var nights: String
+        get() = sp.getString("nights", "") ?: ""
+        set(v) = sp.edit().putString("nights", v).apply()
 
     /** Country codes (ISO-2) the user has hidden. UK and France are hidden to start with. */
     var excluded: Set<String>

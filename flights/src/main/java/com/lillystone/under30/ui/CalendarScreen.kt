@@ -63,9 +63,11 @@ fun CalendarScreen(open: (String) -> Unit) {
     val excluded by repo.excluded.collectAsState()
     val from by repo.from.collectAsState()
     val to by repo.to.collectAsState()
+    val isReturn by repo.isReturn.collectAsState()
+    val nights by repo.nights.collectAsState()
     val cs = MaterialTheme.colorScheme
     val today = LocalDate.now()
-    val live = repo.visible(feed, tier, excluded, from, to)
+    val live = repo.visible(feed, tier, excluded, from, to, isReturn, nights)
     val dated = live.filter { it.date != null }
     val flexible = live.filter { it.date == null }.sortedBy { it.price }
     val byDay: Map<LocalDate, List<Deal>> = dated.groupBy { it.date!! }
@@ -76,7 +78,7 @@ fun CalendarScreen(open: (String) -> Unit) {
     var selected by remember { mutableStateOf<LocalDate?>(null) }
 
     // When a filter changes, clear the picked day and move to a month that has deals if this one is now empty.
-    val filterKey = "$tier|$from|$to|${excluded.sorted()}|${feed?.updated}|${feed?.deals?.size}"
+    val filterKey = "$isReturn|$nights|$tier|$from|$to|${excluded.sorted()}|${feed?.updated}|${feed?.deals?.size}"
     LaunchedEffect(filterKey) {
         selected = null
         if (dated.none { YearMonth.from(it.date!!) == month }) {
@@ -89,7 +91,7 @@ fun CalendarScreen(open: (String) -> Unit) {
             Column(Modifier.fillMaxWidth().background(Runway).statusBarsPadding().padding(20.dp)) {
                 Text("Calendar", color = Ink, style = MaterialTheme.typography.displayMedium)
                 Text(
-                    "Under £$tier · ${dated.size} deal${if (dated.size == 1) "" else "s"} on set dates · ${flexible.size} with flexible dates",
+                    "${if (isReturn) "Return" else "One way"} under £$tier · ${dated.size} deal${if (dated.size == 1) "" else "s"} on set dates · ${flexible.size} with flexible dates",
                     color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyLarge,
                 )
             }

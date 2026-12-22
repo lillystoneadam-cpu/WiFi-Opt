@@ -22,6 +22,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,8 +60,10 @@ import com.lillystone.under30.data.FeedParser
 import com.lillystone.under30.data.Prefs
 import com.lillystone.under30.data.Repo
 import com.lillystone.under30.data.Match
+import com.lillystone.under30.data.Nights
 import com.lillystone.under30.data.airportGroupOf
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,8 +83,10 @@ fun DealsScreen(open: (String) -> Unit) {
     val excluded by repo.excluded.collectAsState()
     val max by repo.max.collectAsState()
     val to by repo.to.collectAsState()
+    val isReturn by repo.isReturn.collectAsState()
+    val nights by repo.nights.collectAsState()
 
-    val shown = repo.visible(feed, tier, excluded, from, to, max)
+    val shown = repo.visible(feed, tier, excluded, from, to, isReturn, nights, max)
         .let { list ->
             when (sort) {
                 "date" -> list.sortedWith(compareBy<Deal> { it.date ?: LocalDate.MAX }.thenBy { it.price })
@@ -94,7 +102,7 @@ fun DealsScreen(open: (String) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Flights under", color = Ink, style = MaterialTheme.typography.headlineMedium)
-                        TierPicker(tier) { repo.setTier(it) }
+                        TierPicker(tier, FeedParser.tiers(isReturn)) { repo.setTier(it) }
                     }
                     if (loading) {
                         CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), color = Ink, strokeWidth = 3.dp)
@@ -107,7 +115,7 @@ fun DealsScreen(open: (String) -> Unit) {
                         }) { Icon(Icons.Filled.Refresh, "Refresh", tint = Ink) }
                     }
                 }
-                Text("${Match.fromLabel(from)} → ${Match.toLabel(to)} · one way · ${hiddenLabel()}", color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
+                Text("${Match.fromLabel(from)} → ${Match.toLabel(to)} · ${if (isReturn) "return, " + Nights.label(nights).lowercase() else "one way"} · ${hiddenLabel()}", color = Ink.copy(alpha = 0.8f), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.padding(top = 16.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                     Stat(shown.size.toString(), if (shown.size == 1) "deal" else "deals")
                     Stat(shown.minOfOrNull { it.price }?.let { money(it) } ?: "–", "cheapest")
@@ -126,8 +134,8 @@ fun DealsScreen(open: (String) -> Unit) {
             Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Max ${money(max.toDouble())}", Modifier.padding(end = 12.dp), style = MaterialTheme.typography.labelLarge)
                 Slider(
-                    value = max.coerceAtMost(tier).toFloat(), onValueChange = { repo.setMax(it.toInt()) },
-                    valueRange = 10f..tier.toFloat(), steps = tier - 11,
+                    value = max.coerceAtMost(tier).toFloat(), onValueChange = { repo.setMax(it.roundToInt()) },
+                    valueRange = 10f..tier.toFloat(), steps = if (isReturn) (tier - 10) / 5 - 1 else tier - 11,
                     modifier = Modifier.weight(1f),
                     colors = SliderDefaults.colors(thumbColor = Stamp, activeTrackColor = Stamp),
                 )
@@ -138,13 +146,15 @@ fun DealsScreen(open: (String) -> Unit) {
                 }
             }
         }
+        item { ScanPanel() }
         if (featured != null) {
             item { FeaturedCard(featured) { open(featured.id) } }
         }
         if (shown.isEmpty()) {
             item {
                 Text(
-                    "No deals under £${minOf(max, tier)} for this choice yet. Try a higher price, another airport or more countries.",
+                    if (isReturn) "No return fares here yet. Tap Scan now to search live with your filters."
+                    else "No deals under £${minOf(max, tier)} for this choice yet. Tap Scan now, or try a higher price, another airport or more countries.",
                     Modifier.fillMaxWidth().padding(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -154,6 +164,37 @@ fun DealsScreen(open: (String) -> Unit) {
                     style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(shown.filter { it.id != featured?.id }, key = { it.id }) { d -> DealRow(d) { open(d.id) } }
+        }
+    }
+}
+
+/** The Scan now button: a live search with the filters above, its progress, and the same search on every airline. */
+@Composable
+private fun ScanPanel() {
+    val ctx = LocalContext.current
+    val repo = Repo.get(ctx)
+    val scan by repo.scan.collectAsState()
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
+        Button(
+            onClick = { if (scan.running) repo.clearScan() else repo.scanNow() },
+            modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Stamp, contentColor = Color.White),
+        ) {
+            if (scan.running) CircularProgressIndicator(Modifier.padding(end = 10.dp).size(18.dp), color = Color.White, strokeWidth = 2.dp)
+            else Icon(Icons.Filled.Search, null, Modifier.padding(end = 8.dp))
+            Text(if (scan.running) "Stop scan" else "Scan now", style = MaterialTheme.typography.titleMedium)
+        }
+        val note = when {
+            scan.running && scan.total > 1 -> "Checking live fares: ${scan.done} of ${scan.total} airports"
+            scan.running -> "Checking live fares"
+            else -> scan.message ?: "Searches live Ryanair fares with your filters."
+        }
+        Text(note, Modifier.padding(top = 6.dp, start = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (scan.message != null) {
+            Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedButton(onClick = { openUrl(ctx, skyscannerFor(repo.currentFilter())) }, modifier = Modifier.weight(1f)) { Text("Skyscanner", color = MaterialTheme.colorScheme.onSurface) }
+                OutlinedButton(onClick = { openUrl(ctx, googleFor(repo.currentFilter())) }, modifier = Modifier.weight(1f)) { Text("Google Flights", color = MaterialTheme.colorScheme.onSurface) }
+            }
         }
     }
 }
@@ -183,7 +224,7 @@ private fun FeaturedCard(d: Deal, onClick: () -> Unit) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${d.fromName} → ${d.city}", style = MaterialTheme.typography.titleMedium)
-                Text("${d.from} – ${d.to} · ${d.airline} · ${d.flight.removePrefix("About ")}", style = MaterialTheme.typography.bodyMedium,
+                Text("${d.from} – ${d.to} · ${d.airline}${if (d.flight.isBlank()) "" else " · " + d.flight.removePrefix("About ")}", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(Icons.AutoMirrored.Filled.ArrowForward, null)
@@ -215,13 +256,13 @@ fun DealRow(d: Deal, onClick: () -> Unit) {
     }
 }
 
-/** Big £30 / £40 / £50 switch in the header; the chosen band is drawn large. */
+/** Big price switch in the header; the chosen band is drawn large. */
 @Composable
-private fun TierPicker(tier: Int, pick: (Int) -> Unit) {
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = (FeedParser.TIERS.indexOf(tier) - 1).coerceAtLeast(0))
-    LaunchedEffect(tier) { state.animateScrollToItem((FeedParser.TIERS.indexOf(tier) - 1).coerceAtLeast(0)) }
+private fun TierPicker(tier: Int, tiers: List<Int>, pick: (Int) -> Unit) {
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = (tiers.indexOf(tier) - 1).coerceAtLeast(0))
+    LaunchedEffect(tier, tiers) { state.animateScrollToItem((tiers.indexOf(tier) - 1).coerceAtLeast(0)) }
     LazyRow(state = state, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(FeedParser.TIERS) { t ->
+        items(tiers) { t ->
             val on = t == tier
             Text(
                 "£$t",

@@ -45,6 +45,7 @@ import com.lillystone.under30.data.FeedParser
 import com.lillystone.under30.data.Repo
 import com.lillystone.under30.data.World
 import com.lillystone.under30.data.Match
+import com.lillystone.under30.data.Nights
 
 /** Short label for the country filter, e.g. "UK and France hidden". */
 @Composable
@@ -95,9 +96,10 @@ fun CountriesButton() {
 fun CountrySheet(onDismiss: () -> Unit) {
     val repo = Repo.get(LocalContext.current)
     val feed by repo.feed.collectAsState()
+    val isReturn by repo.isReturn.collectAsState()
     val excluded by repo.excluded.collectAsState()
     var query by remember { mutableStateOf("") }
-    val deals = feed?.deals.orEmpty().filter { FeedParser.isLive(it) }
+    val deals = repo.countable(feed, isReturn)
     val counts = deals.groupingBy { it.cc }.eachCount()
     val q = query.trim().lowercase()
     val all = World.countries.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.cc.equals(q, true) }
@@ -151,7 +153,7 @@ private fun CountryRow(cc: String, name: String, n: Int, on: Boolean, excluded: 
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
             Text(
-                if (n == 0) "No deals right now" else "$n deal${if (n == 1) "" else "s"} up to £100",
+                if (n == 0) "No deals right now" else "$n deal${if (n == 1) "" else "s"}",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -168,7 +170,7 @@ private val QUICK_FROM = listOf("UK", "LON", "BRS", "BHX", "MAN", "EDI", "GLA")
 
 /**
  * The shared filter rows used on Deals, Calendar and Map:
- * From (any UK airport, London, or any single airport), To (anywhere, a world region or a country),
+ * One way or Return (with a length of stay), From (any UK airport, London, or any single airport), To (anywhere, a world region or a country),
  * then the price band (optional) and the country filter. Every choice is stored once in [Repo],
  * so all tabs change together and a fresh list is fetched straight away.
  */
@@ -178,12 +180,29 @@ fun FilterBar(includeTier: Boolean) {
     val from by repo.from.collectAsState()
     val to by repo.to.collectAsState()
     val tier by repo.tier.collectAsState()
+    val isReturn by repo.isReturn.collectAsState()
+    val nights by repo.nights.collectAsState()
     var fromSheet by remember { mutableStateOf(false) }
     var toSheet by remember { mutableStateOf(false) }
     val black = FilterChipDefaults.filterChipColors(selectedContainerColor = Ink, selectedLabelColor = Color.White)
 
-    // From
+    // One way or return, and how long to stay
     LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        item { RowLabel("Trip") }
+        item { FilterChip(selected = !isReturn, onClick = { repo.setReturn(false) }, label = { Text("One way") }, colors = black) }
+        item { FilterChip(selected = isReturn, onClick = { repo.setReturn(true) }, label = { Text("Return") }, colors = black) }
+        if (isReturn) {
+            items(Nights.OPTIONS) { n ->
+                FilterChip(
+                    selected = nights == n, onClick = { repo.setNights(n) }, label = { Text(Nights.label(n)) },
+                    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Runway, selectedLabelColor = Ink),
+                )
+            }
+        }
+    }
+    // From
+    LazyRow(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         item { RowLabel("From") }
         val chips = if (from in QUICK_FROM) QUICK_FROM else listOf(from) + QUICK_FROM
@@ -208,7 +227,7 @@ fun FilterBar(includeTier: Boolean) {
         verticalAlignment = Alignment.CenterVertically) {
         item { CountriesChip() }
         if (includeTier) {
-            items(FeedParser.TIERS) { t ->
+            items(FeedParser.tiers(isReturn)) { t ->
                 FilterChip(
                     selected = tier == t, onClick = { repo.setTier(t) }, label = { Text("Under £$t") },
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Runway, selectedLabelColor = Ink),
@@ -231,8 +250,9 @@ private fun RowLabel(text: String) {
 private fun FromSheet(onDismiss: () -> Unit, pick: (String) -> Unit) {
     val repo = Repo.get(LocalContext.current)
     val feed by repo.feed.collectAsState()
+    val isReturn by repo.isReturn.collectAsState()
     var q by remember { mutableStateOf("") }
-    val counts = feed?.deals.orEmpty().filter { FeedParser.isLive(it) }.groupingBy { it.from }.eachCount()
+    val counts = repo.countable(feed, isReturn).groupingBy { it.from }.eachCount()
     val uk = World.ukAirports().sortedBy { it.city }
     val abroad = counts.keys.filter { !Match.isUk(it) }.mapNotNull { World.airport(it) }
     val needle = q.trim().lowercase()
@@ -274,8 +294,9 @@ private fun FromSheet(onDismiss: () -> Unit, pick: (String) -> Unit) {
 private fun ToSheet(onDismiss: () -> Unit, pick: (String) -> Unit) {
     val repo = Repo.get(LocalContext.current)
     val feed by repo.feed.collectAsState()
+    val isReturn by repo.isReturn.collectAsState()
     var q by remember { mutableStateOf("") }
-    val counts = feed?.deals.orEmpty().filter { FeedParser.isLive(it) }.groupingBy { it.cc }.eachCount()
+    val counts = repo.countable(feed, isReturn).groupingBy { it.cc }.eachCount()
     val needle = q.trim().lowercase()
     val list = World.countries.filter { needle.isEmpty() || it.name.lowercase().contains(needle) || it.cc.equals(needle, true) }
         .sortedWith(compareByDescending<com.lillystone.under30.data.CountryInfo> { counts[it.cc] ?: 0 }.thenBy { it.name })
